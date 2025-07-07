@@ -457,6 +457,17 @@ After setting up your agent, verify Container Use is working:
 2. **Test Environment Creation**: Ask your agent to create a new environment
 3. **Verify Isolation**: Multiple environments should work independently
 
+### Amp-Specific Verification
+
+For Amp configurations, additional verification steps:
+
+1. **Access Configuration Dashboard**: Navigate to the Amp configuration panel
+2. **Verify Authentication**: Ensure you can authenticate with appropriate permissions
+3. **Test Configuration Changes**: Make a small configuration change and verify it applies
+4. **Check Audit Logs**: Confirm that actions are being logged properly
+5. **Validate Role Permissions**: Test that role-based restrictions work as expected
+6. **Environment Limits**: Verify that maximum environment limits are enforced
+
 ## Troubleshooting
 
 <AccordionGroup>
@@ -478,6 +489,41 @@ After setting up your agent, verify Container Use is working:
     - Check your agent's MCP server logs
     - Verify Container Use tools are enabled in agent settings
   </Accordion>
+
+  <Accordion title="Amp configuration not loading">
+    - Verify Amp MCP server configuration syntax
+    - Check if the configuration panel is accessible
+    - Ensure proper authentication credentials
+    - Validate JSON schema compliance
+  </Accordion>
+
+  <Accordion title="Permission denied errors in Amp">
+    - Check user role assignments in Amp dashboard
+    - Verify allowlist patterns match attempted operations
+    - Ensure audit logging is properly configured
+    - Contact admin if role permissions need adjustment
+  </Accordion>
+
+  <Accordion title="Environment creation fails with Amp">
+    - Check maximum environment limits in configuration
+    - Verify Docker is accessible to Container Use
+    - Review audit logs for detailed error information
+    - Check repository-specific overrides that might block creation
+  </Accordion>
+
+  <Accordion title="Configuration changes not applying">
+    - Restart Amp server after configuration changes
+    - Clear browser cache if using web interface
+    - Check for configuration inheritance conflicts
+    - Verify no validation errors in configuration schema
+  </Accordion>
+
+  <Accordion title="Audit logging not working">
+    - Verify audit logging is enabled in security settings
+    - Check file permissions for audit log storage
+    - Ensure encryption keys are properly configured
+    - Review tamper detection alerts for integrity issues
+  </Accordion>
 </AccordionGroup>
 
 ## Amp Configuration Management
@@ -494,9 +540,65 @@ Amp includes a comprehensive configuration management system that provides enter
 - **Real-time Validation**: Immediate feedback on configuration changes
 - **Import/Export**: Bulk configuration management capabilities
 
-### Setup
+### Prerequisites
 
-Amp's configuration management is automatically available when using Container Use with supported Amp versions. The configuration panel provides:
+Before setting up Amp with Container Use, ensure you have:
+
+- Container Use installed and working (`cu --version`)
+- Docker running on your system
+- Access to Amp's configuration management interface
+- Appropriate user permissions in your organization
+
+### Initial Setup
+
+#### Step 1: Install Container Use MCP Server
+
+If not already installed, set up Container Use:
+
+```sh
+# Install Container Use
+brew install dagger/tap/container-use
+
+# Or use the install script
+curl -fsSL https://raw.githubusercontent.com/dagger/container-use/main/install.sh | bash
+```
+
+#### Step 2: Configure Amp MCP Server
+
+Add Container Use to your Amp MCP server configuration:
+
+```json
+{
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio"],
+      "env": {},
+      "timeout": 120000,
+      "allowlist": [
+        "environment_*",
+        "mcp__container-use__environment_*",
+        "list_*",
+        "get_*"
+      ],
+      "authRequired": true,
+      "auditLogging": true
+    }
+  }
+}
+```
+
+#### Step 3: Add Amp-Specific Agent Rules
+
+Create or update your agent rules file with Amp-specific configurations:
+
+```sh
+curl --create-dirs -o .amp/rules/container-use.mdc https://raw.githubusercontent.com/dagger/container-use/main/rules/amp.mdc
+```
+
+#### Step 4: Access Configuration Dashboard
+
+The configuration panel provides:
 
 1. **Global Configuration**: System-wide MCP server settings, UI preferences, and security policies
 2. **Repository Configuration**: Per-repository overrides and environment-specific settings
@@ -511,9 +613,11 @@ Amp's configuration management is automatically available when using Container U
 - **Input Sanitization**: XSS and injection attack prevention
 - **Comprehensive Logging**: All actions logged for compliance and security
 
-### Configuration Schema
+### Configuration Examples
 
-The system uses a structured JSON schema supporting:
+#### Basic Global Configuration
+
+For standard team setups:
 
 ```json
 {
@@ -538,14 +642,114 @@ The system uses a structured JSON schema supporting:
       "rateLimiting": true,
       "auditLogging": true
     }
+  }
+}
+```
+
+#### Enterprise Configuration with RBAC
+
+For organizations requiring strict access control:
+
+```json
+{
+  "version": "1.0.0",
+  "global": {
+    "mcpServers": {
+      "container-use": {
+        "command": "cu",
+        "args": ["stdio"],
+        "allowlist": [
+          "environment_*",
+          "mcp__container-use__environment_*",
+          "list_*",
+          "get_*"
+        ],
+        "timeout": 180,
+        "enabled": true,
+        "maxConcurrentEnvironments": 10
+      }
+    },
+    "security": {
+      "requireAuth": true,
+      "rateLimiting": {
+        "enabled": true,
+        "maxRequestsPerMinute": 100
+      },
+      "auditLogging": {
+        "enabled": true,
+        "retentionDays": 90,
+        "encryptionEnabled": true
+      },
+      "roles": {
+        "admin": {
+          "permissions": ["*"],
+          "allowedTools": ["*"]
+        },
+        "developer": {
+          "permissions": ["read", "create", "update"],
+          "allowedTools": ["environment_*", "list_*"]
+        },
+        "readonly": {
+          "permissions": ["read"],
+          "allowedTools": ["list_*", "get_*"]
+        }
+      }
+    }
   },
   "repositories": {
-    "my-repo": {
+    "production-repo": {
+      "inherit": false,
+      "overrides": {
+        "security": {
+          "requireApproval": true,
+          "approvers": ["admin-team"]
+        },
+        "environment": {
+          "maxEnvironments": 3,
+          "autoCleanup": false,
+          "allowedImages": ["node:18", "python:3.11"]
+        }
+      }
+    },
+    "development-repo": {
+      "inherit": true,
+      "overrides": {
+        "environment": {
+          "maxEnvironments": 8,
+          "autoCleanup": true,
+          "cleanupAfterHours": 24
+        }
+      }
+    }
+  }
+}
+```
+
+#### Project-Specific Configuration
+
+For customizing behavior per repository:
+
+```json
+{
+  "repositories": {
+    "my-project": {
       "inherit": true,
       "overrides": {
         "environment": {
           "maxEnvironments": 5,
-          "autoCleanup": true
+          "autoCleanup": true,
+          "defaultImage": "node:20-alpine",
+          "environmentVariables": {
+            "NODE_ENV": "development",
+            "DEBUG": "true"
+          }
+        },
+        "tools": {
+          "allowedPatterns": [
+            "environment_create",
+            "environment_file_*",
+            "environment_run_cmd"
+          ]
         }
       }
     }

@@ -822,7 +822,7 @@
           4,
           5
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
@@ -830,7 +830,7 @@
             "description": "Create clear and concise step-by-step setup instructions tailored to the target audience, ensuring all prerequisites and initial configurations are covered.",
             "dependencies": [],
             "details": "Include visual aids such as screenshots or diagrams where necessary. Ensure instructions are logically organized and easy to follow for users with varying technical backgrounds.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -841,7 +841,7 @@
               1
             ],
             "details": "Include annotated code snippets, sample files, and explanations for each example. Ensure examples are relevant and cover common scenarios users may encounter.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -853,7 +853,7 @@
               2
             ],
             "details": "Organize troubleshooting steps by symptom or error code. Provide clear instructions, possible causes, and recommended actions for each issue.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -866,7 +866,7 @@
               3
             ],
             "details": "Solicit feedback from stakeholders and representative users. Test all instructions and examples for completeness and correctness. Revise documentation based on feedback and testing results.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           }
         ]
