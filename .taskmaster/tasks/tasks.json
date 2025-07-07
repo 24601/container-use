@@ -702,7 +702,7 @@
           2,
           6
         ],
-        "status": "pending",
+        "status": "in-progress",
         "subtasks": [
           {
             "id": 1,
@@ -710,7 +710,7 @@
             "description": "Specify the structure and required fields for logging a 'User Login' event, including what happened, who performed the action, what was affected, and when it occurred.",
             "dependencies": [],
             "details": "Include fields such as event type, user ID, timestamp, source IP, and outcome.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -719,7 +719,7 @@
             "description": "Specify the structure and required fields for logging an 'Access Rights Modification' event.",
             "dependencies": [],
             "details": "Include fields such as event type, admin user ID, affected user ID, timestamp, previous rights, new rights, and outcome.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -730,7 +730,7 @@
               1
             ],
             "details": "Ensure the log entry includes all defined fields and uses a consistent schema.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -741,7 +741,7 @@
               2
             ],
             "details": "Ensure the log entry includes all defined fields and uses a consistent schema.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -752,7 +752,7 @@
               3
             ],
             "details": "Verify that log entries are transmitted and stored in the central logging infrastructure.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -763,7 +763,7 @@
               4
             ],
             "details": "Verify that log entries are transmitted and stored in the central logging infrastructure.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -784,7 +784,7 @@
             "description": "Retrieve 'User Login' audit logs from storage and verify completeness, integrity, and correct formatting.",
             "dependencies": [],
             "details": "Check that all expected fields are present and that logs are readable and unaltered.",
-            "status": "pending",
+            "status": "in-progress",
             "testStrategy": ""
           },
           {
@@ -793,7 +793,7 @@
             "description": "Retrieve 'Access Rights Modification' audit logs from storage and verify completeness, integrity, and correct formatting.",
             "dependencies": [],
             "details": "Check that all expected fields are present and that logs are readable and unaltered.",
-            "status": "pending",
+            "status": "in-progress",
             "testStrategy": ""
           },
           {
@@ -1287,7 +1287,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T16:54:21.864Z",
+      "updated": "2025-07-07T17:06:34.213Z",
       "description": "Tasks for master context"
     }
   }

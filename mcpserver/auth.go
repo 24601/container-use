@@ -154,6 +154,7 @@ type AuthManager struct {
 	config           *AuthConfig
 	oauth2Config     *oauth2.Config
 	structuredLogger *StructuredLogger
+	auditLogger      *AuditLogger
 }
 
 // NewAuthManager creates a new authentication manager with the given configuration
@@ -162,12 +163,14 @@ func NewAuthManager(config *AuthConfig) (*AuthManager, error) {
 		return &AuthManager{
 			config:           &AuthConfig{Type: "none"},
 			structuredLogger: GetStructuredLogger(),
+			auditLogger:      GetAuditLogger(),
 		}, nil
 	}
 
 	manager := &AuthManager{
 		config:           config,
 		structuredLogger: GetStructuredLogger(),
+		auditLogger:      GetAuditLogger(),
 	}
 
 	// Initialize OAuth2 configuration if specified
@@ -257,32 +260,40 @@ func (am *AuthManager) AuthenticateRequest(ctx context.Context, req *http.Reques
 		// Assign role and capabilities even for no-auth
 		am.assignRoleAndCapabilities(authCtx)
 
-		// Log authentication event
+		// Log authentication event with both structured and audit logging
 		am.structuredLogger.LogAuthentication(ctx, "none", authCtx.Principal, true, map[string]interface{}{
 			"role":         authCtx.Role,
 			"capabilities": authCtx.Capabilities,
 		})
 
+		// Enhanced audit logging for login event
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeSuccess, "")
+
 	case "api_key":
-		return am.authenticateAPIKey(req)
+		return am.authenticateAPIKey(ctx, req)
 
 	case "oauth2":
 		return am.authenticateOAuth2(ctx, req)
 
 	case "mutual_tls":
-		return am.authenticateMutualTLS(req)
+		return am.authenticateMutualTLS(ctx, req)
 
 	default:
 		slog.Error("Unknown authentication type", "type", am.config.Type)
 		authCtx.Authenticated = false
+		// Log authentication failure
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeError, "unknown_authentication_type")
 	}
 
 	return authCtx
 }
 
 // authenticateAPIKey handles API key authentication
-func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
-	ctx := CreateRequestContext(req.Context())
+func (am *AuthManager) authenticateAPIKey(ctx context.Context, req *http.Request) *AuthContext {
+	// Use the passed context instead of creating a new one
+	if ctx == nil {
+		ctx = CreateRequestContext(req.Context())
+	}
 	authCtx := &AuthContext{
 		Method: "api_key",
 	}
@@ -300,6 +311,8 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 			"reason": "api_key_missing",
 			"header": headerName,
 		})
+		// Enhanced audit logging for failed login
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeFailure, "api_key_missing")
 		return authCtx
 	}
 
@@ -326,6 +339,8 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 				"role":         authCtx.Role,
 				"capabilities": authCtx.Capabilities,
 			})
+			// Enhanced audit logging for successful login
+			am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeSuccess, "")
 			return authCtx
 		}
 	}
@@ -335,6 +350,9 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 		"reason":     "invalid_api_key",
 		"key_prefix": apiKey[:min(8, len(apiKey))],
 	})
+	// Enhanced audit logging for failed login
+	authCtx.Principal = fmt.Sprintf("invalid_key:%s", apiKey[:min(8, len(apiKey))]+"...")
+	am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeFailure, "invalid_api_key")
 	return authCtx
 }
 
@@ -381,15 +399,20 @@ func (am *AuthManager) authenticateOAuth2(ctx context.Context, req *http.Request
 		am.assignRoleAndCapabilities(authCtx)
 
 		slog.Info("OAuth2 authentication successful", "principal", authCtx.Principal, "role", authCtx.Role)
+		// Enhanced audit logging for successful login
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeSuccess, "")
 	} else {
 		slog.Warn("Invalid OAuth2 token")
+		// Enhanced audit logging for failed login
+		authCtx.Principal = "oauth2:invalid_token"
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeFailure, "invalid_oauth2_token")
 	}
 
 	return authCtx
 }
 
 // authenticateMutualTLS handles mutual TLS authentication
-func (am *AuthManager) authenticateMutualTLS(req *http.Request) *AuthContext {
+func (am *AuthManager) authenticateMutualTLS(ctx context.Context, req *http.Request) *AuthContext {
 	authCtx := &AuthContext{
 		Method: "mutual_tls",
 	}
@@ -440,6 +463,12 @@ func (am *AuthManager) authenticateMutualTLS(req *http.Request) *AuthContext {
 		am.assignRoleAndCapabilities(authCtx)
 
 		slog.Info("Mutual TLS authentication successful", "cn", clientCert.Subject.CommonName, "role", authCtx.Role)
+		// Enhanced audit logging for successful login
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeSuccess, "")
+	} else {
+		// Enhanced audit logging for failed login
+		authCtx.Principal = "mtls:authentication_failed"
+		am.auditLogger.LogUserLogin(ctx, req, authCtx, AuditOutcomeFailure, "mutual_tls_authentication_failed")
 	}
 
 	return authCtx
@@ -1000,6 +1029,57 @@ func (am *AuthManager) GetSecureTLSRecommendations() []string {
 	}
 
 	return recommendations
+}
+
+// ModifyAccessRights handles access rights modifications with comprehensive audit logging
+func (am *AuthManager) ModifyAccessRights(
+	ctx context.Context,
+	req *http.Request,
+	adminAuthCtx *AuthContext,
+	targetPrincipal string,
+	newRole string,
+	justification string,
+) error {
+	// Verify admin has permission to modify access rights
+	if !am.AuthorizeCapability(adminAuthCtx, "system:admin", "access_rights") {
+		am.auditLogger.LogAccessRightsModification(
+			ctx, req, adminAuthCtx, targetPrincipal, "modify",
+			"", "", nil, nil, AuditOutcomeDenied, justification,
+		)
+		return fmt.Errorf("insufficient privileges to modify access rights")
+	}
+
+	// Get current rights for the target principal
+	currentCapabilities := am.GetPrincipalCapabilities(targetPrincipal)
+	currentRole := am.config.Capabilities.DefaultRole
+	if specificRole, exists := am.config.Capabilities.PrincipalRoles[targetPrincipal]; exists {
+		currentRole = specificRole
+	}
+
+	// Get new capabilities for the new role
+	newCapabilities := am.getEffectiveCapabilities(newRole)
+
+	// Update the principal's role
+	if am.config.Capabilities.PrincipalRoles == nil {
+		am.config.Capabilities.PrincipalRoles = make(map[string]string)
+	}
+	am.config.Capabilities.PrincipalRoles[targetPrincipal] = newRole
+
+	// Log the access rights modification
+	am.auditLogger.LogAccessRightsModification(
+		ctx, req, adminAuthCtx, targetPrincipal, "modify",
+		currentRole, newRole, currentCapabilities, newCapabilities,
+		AuditOutcomeSuccess, justification,
+	)
+
+	slog.Info("Access rights modified successfully",
+		"admin", adminAuthCtx.Principal,
+		"target", targetPrincipal,
+		"previous_role", currentRole,
+		"new_role", newRole,
+		"justification", justification)
+
+	return nil
 }
 
 // min returns the minimum of two integers
