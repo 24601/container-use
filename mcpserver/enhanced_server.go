@@ -22,6 +22,7 @@ type EnhancedMCPServer struct {
 	structuredLogger  *StructuredLogger
 	monitoringSystem  *MonitoringSystem
 	contextGatherer   *ContextGatherer
+	optimizedGatherer *OptimizedContextGatherer
 }
 
 // NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation, authentication capabilities, and monitoring
@@ -59,6 +60,9 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 	// Initialize context gatherer
 	contextGatherer := NewContextGatherer(structuredLogger)
 
+	// Initialize optimized context gatherer for Amp integration
+	optimizedGatherer := NewOptimizedContextGatherer(structuredLogger, nil)
+
 	enhanced := &EnhancedMCPServer{
 		MCPServer:         baseServer,
 		negotiatedVersion: GetLatestSupportedVersion(),
@@ -67,6 +71,7 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		structuredLogger:  structuredLogger,
 		monitoringSystem:  monitoringSystem,
 		contextGatherer:   contextGatherer,
+		optimizedGatherer: optimizedGatherer,
 	}
 
 	// Override the initialize handler to add version negotiation
