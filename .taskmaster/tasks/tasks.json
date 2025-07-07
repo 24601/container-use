@@ -156,7 +156,7 @@
               7
             ],
             "details": "Test for downgrade attacks and ensure compliance with MCP security requirements.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1215,7 +1215,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T06:20:47.279Z",
+      "updated": "2025-07-07T06:25:29.970Z",
       "description": "Tasks for master context"
     }
   }

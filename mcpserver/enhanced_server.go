@@ -45,6 +45,14 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		return nil, fmt.Errorf("failed to initialize authentication manager: %w", err)
 	}
 
+	// Validate TLS configuration for security hardening
+	if err := authManager.ValidateTLSConfiguration(); err != nil {
+		structuredLogger.LogError(context.Background(), "tls_validation", err, map[string]interface{}{
+			"component": "tls_security",
+		})
+		return nil, fmt.Errorf("TLS configuration validation failed: %w", err)
+	}
+
 	// Initialize monitoring system
 	monitoringSystem := NewMonitoringSystem(GetDefaultMonitoringConfig(), structuredLogger)
 
@@ -75,6 +83,9 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		"auth_type":          authType,
 		"supported_versions": SupportedProtocolVersions,
 	})
+
+	// Log TLS security status
+	enhanced.LogTLSSecurityStatus()
 
 	return enhanced, nil
 }
@@ -274,6 +285,35 @@ func (s *EnhancedMCPServer) GetAuthManager() *AuthManager {
 // GetTLSConfig returns TLS configuration for mutual TLS authentication
 func (s *EnhancedMCPServer) GetTLSConfig() (*tls.Config, error) {
 	return s.authManager.GetTLSConfig()
+}
+
+// ValidateTLSSecurity performs comprehensive TLS security validation
+func (s *EnhancedMCPServer) ValidateTLSSecurity() error {
+	return s.authManager.ValidateTLSConfiguration()
+}
+
+// GetTLSSecurityRecommendations returns security recommendations for current TLS setup
+func (s *EnhancedMCPServer) GetTLSSecurityRecommendations() []string {
+	return s.authManager.GetSecureTLSRecommendations()
+}
+
+// LogTLSSecurityStatus logs current TLS security configuration and recommendations
+func (s *EnhancedMCPServer) LogTLSSecurityStatus() {
+	if s.authManager.config.Type != "mutual_tls" {
+		slog.Info("TLS security status: Not using mutual TLS authentication")
+		return
+	}
+
+	slog.Info("TLS security status: Mutual TLS enabled",
+		"tls_version", "TLS 1.3 enforced",
+		"client_cert_required", s.authManager.config.MutualTLS.ClientCertRequired,
+		"session_tickets_disabled", true,
+		"renegotiation", "disabled")
+
+	recommendations := s.GetTLSSecurityRecommendations()
+	if len(recommendations) > 0 {
+		slog.Info("TLS security recommendations", "recommendations", recommendations)
+	}
 }
 
 // AuthorizeRequest checks if an authenticated request is authorized for a specific operation

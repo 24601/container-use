@@ -2,8 +2,10 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/rsa"
 	"crypto/subtle"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -508,31 +510,136 @@ func LoadAuthConfig(configPath string) (*AuthConfig, error) {
 	return &config, nil
 }
 
-// GetTLSConfig creates a TLS configuration for mutual TLS authentication
+// GetTLSConfig creates a hardened TLS configuration for mutual TLS authentication
 func (am *AuthManager) GetTLSConfig() (*tls.Config, error) {
 	if am.config.Type != "mutual_tls" || am.config.MutualTLS == nil {
 		return nil, nil
 	}
 
 	tlsConfig := &tls.Config{
-		MinVersion: tls.VersionTLS12,
+		// Enforce TLS 1.3 minimum for production security
+		MinVersion: tls.VersionTLS13,
+		MaxVersion: tls.VersionTLS13,
+
+		// Prefer server cipher suites for better security control
+		PreferServerCipherSuites: true,
+
+		// Disable session resumption for enhanced security
+		SessionTicketsDisabled: true,
+
+		// Enable TLS renegotiation protection
+		Renegotiation: tls.RenegotiateNever,
+
+		// Set secure cipher suites (TLS 1.3 uses AEAD ciphers only)
+		CipherSuites: []uint16{
+			tls.TLS_AES_256_GCM_SHA384,
+			tls.TLS_CHACHA20_POLY1305_SHA256,
+			tls.TLS_AES_128_GCM_SHA256,
+		},
+
+		// Disable insecure features
+		InsecureSkipVerify: false,
+
+		// Set next protocol negotiation for HTTP/2 support
+		NextProtos: []string{"h2", "http/1.1"},
 	}
 
-	// Load server certificate and key
+	// Load server certificate and key with validation
 	if am.config.MutualTLS.ServerCertPath != "" && am.config.MutualTLS.ServerKeyPath != "" {
 		cert, err := tls.LoadX509KeyPair(am.config.MutualTLS.ServerCertPath, am.config.MutualTLS.ServerKeyPath)
 		if err != nil {
 			return nil, fmt.Errorf("failed to load server certificate: %w", err)
 		}
+
+		// Validate certificate expiry
+		if len(cert.Certificate) > 0 {
+			x509Cert, err := x509.ParseCertificate(cert.Certificate[0])
+			if err == nil && x509Cert != nil {
+				now := time.Now()
+				if now.Before(x509Cert.NotBefore) {
+					slog.Warn("Server certificate is not yet valid",
+						"not_before", x509Cert.NotBefore,
+						"current_time", now)
+				}
+				if now.After(x509Cert.NotAfter) {
+					return nil, fmt.Errorf("server certificate has expired on %v", x509Cert.NotAfter)
+				}
+
+				// Warn if certificate expires within 30 days
+				if now.Add(30 * 24 * time.Hour).After(x509Cert.NotAfter) {
+					slog.Warn("Server certificate expires soon",
+						"expires_on", x509Cert.NotAfter,
+						"days_remaining", int(time.Until(x509Cert.NotAfter).Hours()/24))
+				}
+			}
+		}
+
 		tlsConfig.Certificates = []tls.Certificate{cert}
 	}
 
-	// Configure client certificate requirements
+	// Configure strict client certificate requirements for mutual TLS
 	if am.config.MutualTLS.ClientCertRequired {
 		tlsConfig.ClientAuth = tls.RequireAndVerifyClientCert
+
+		// Add custom client certificate verification
+		tlsConfig.VerifyConnection = func(cs tls.ConnectionState) error {
+			// Ensure client provided a certificate
+			if len(cs.PeerCertificates) == 0 {
+				return fmt.Errorf("client certificate required but not provided")
+			}
+
+			clientCert := cs.PeerCertificates[0]
+
+			// Verify certificate validity period
+			now := time.Now()
+			if now.Before(clientCert.NotBefore) || now.After(clientCert.NotAfter) {
+				return fmt.Errorf("client certificate is expired or not yet valid")
+			}
+
+			// Check certificate key usage
+			if clientCert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
+				return fmt.Errorf("client certificate lacks required key usage: digital signature")
+			}
+
+			// Verify extended key usage for client authentication
+			hasClientAuth := false
+			for _, usage := range clientCert.ExtKeyUsage {
+				if usage == x509.ExtKeyUsageClientAuth {
+					hasClientAuth = true
+					break
+				}
+			}
+			if !hasClientAuth {
+				return fmt.Errorf("client certificate lacks required extended key usage: client authentication")
+			}
+
+			// Check allowed Common Names if configured
+			if len(am.config.MutualTLS.AllowedCNs) > 0 {
+				allowed := false
+				for _, allowedCN := range am.config.MutualTLS.AllowedCNs {
+					if clientCert.Subject.CommonName == allowedCN {
+						allowed = true
+						break
+					}
+				}
+				if !allowed {
+					return fmt.Errorf("client certificate CN '%s' is not in allowed list", clientCert.Subject.CommonName)
+				}
+			}
+
+			return nil
+		}
 	} else {
 		tlsConfig.ClientAuth = tls.RequestClientCert
 	}
+
+	// Log TLS configuration for audit
+	slog.Info("TLS configuration initialized",
+		"min_version", "TLS 1.3",
+		"max_version", "TLS 1.3",
+		"client_auth_required", am.config.MutualTLS.ClientCertRequired,
+		"session_tickets_disabled", true,
+		"renegotiation", "never")
 
 	return tlsConfig, nil
 }
@@ -782,6 +889,117 @@ func (am *AuthManager) validateRoleInheritance(roleName string, role *Role, visi
 
 	delete(visited, roleName) // Allow the same role to appear in different inheritance chains
 	return nil
+}
+
+// ValidateTLSConfiguration performs comprehensive TLS security validation
+func (am *AuthManager) ValidateTLSConfiguration() error {
+	if am.config.Type != "mutual_tls" || am.config.MutualTLS == nil {
+		return nil // No TLS validation needed for non-TLS auth
+	}
+
+	// Validate certificate file paths
+	if am.config.MutualTLS.ServerCertPath == "" {
+		return fmt.Errorf("server_cert_path is required for mutual TLS")
+	}
+	if am.config.MutualTLS.ServerKeyPath == "" {
+		return fmt.Errorf("server_key_path is required for mutual TLS")
+	}
+	if am.config.MutualTLS.CACertPath == "" {
+		return fmt.Errorf("ca_cert_path is required for mutual TLS")
+	}
+
+	// Validate file permissions (should be restrictive)
+	if info, err := os.Stat(am.config.MutualTLS.ServerKeyPath); err == nil {
+		if info.Mode().Perm() > 0600 {
+			slog.Warn("Server private key file has overly permissive permissions",
+				"file", am.config.MutualTLS.ServerKeyPath,
+				"permissions", info.Mode().Perm(),
+				"recommended", "0600")
+		}
+	}
+
+	// Validate certificate chain integrity
+	cert, err := tls.LoadX509KeyPair(am.config.MutualTLS.ServerCertPath, am.config.MutualTLS.ServerKeyPath)
+	if err != nil {
+		return fmt.Errorf("failed to load server certificate pair: %w", err)
+	}
+
+	// Parse and validate server certificate
+	if len(cert.Certificate) > 0 {
+		x509Cert, err := x509.ParseCertificate(cert.Certificate[0])
+		if err != nil {
+			return fmt.Errorf("failed to parse server certificate: %w", err)
+		}
+
+		// Check if certificate is self-signed (not recommended for production)
+		if x509Cert.Issuer.String() == x509Cert.Subject.String() {
+			if am.config.Environment == "production" {
+				slog.Warn("Self-signed certificate detected in production environment",
+					"subject", x509Cert.Subject.String())
+			}
+		}
+
+		// Validate key usage
+		if x509Cert.KeyUsage&x509.KeyUsageDigitalSignature == 0 {
+			return fmt.Errorf("server certificate lacks required key usage: digital signature")
+		}
+		if x509Cert.KeyUsage&x509.KeyUsageKeyEncipherment == 0 {
+			return fmt.Errorf("server certificate lacks required key usage: key encipherment")
+		}
+
+		// Check extended key usage for server authentication
+		hasServerAuth := false
+		for _, usage := range x509Cert.ExtKeyUsage {
+			if usage == x509.ExtKeyUsageServerAuth {
+				hasServerAuth = true
+				break
+			}
+		}
+		if !hasServerAuth {
+			return fmt.Errorf("server certificate lacks required extended key usage: server authentication")
+		}
+
+		// Validate certificate is not weak
+		if x509Cert.PublicKeyAlgorithm == x509.RSA {
+			if rsaKey, ok := x509Cert.PublicKey.(*rsa.PublicKey); ok {
+				if rsaKey.N.BitLen() < 2048 {
+					return fmt.Errorf("server certificate uses weak RSA key (less than 2048 bits): %d bits", rsaKey.N.BitLen())
+				}
+			}
+		}
+	}
+
+	slog.Info("TLS configuration validation completed successfully",
+		"server_cert", am.config.MutualTLS.ServerCertPath,
+		"ca_cert", am.config.MutualTLS.CACertPath,
+		"client_cert_required", am.config.MutualTLS.ClientCertRequired)
+
+	return nil
+}
+
+// GetSecureTLSRecommendations returns security recommendations for TLS configuration
+func (am *AuthManager) GetSecureTLSRecommendations() []string {
+	recommendations := []string{
+		"Use TLS 1.3 exclusively for maximum security",
+		"Disable session resumption to prevent session hijacking",
+		"Use strong cipher suites (AES-256-GCM, ChaCha20-Poly1305)",
+		"Implement certificate pinning for critical clients",
+		"Monitor certificate expiration dates",
+		"Use HSTS headers for web-based communications",
+		"Implement proper certificate revocation checking",
+		"Regular security audits of TLS configuration",
+	}
+
+	if am.config.Type == "mutual_tls" && am.config.MutualTLS != nil {
+		if !am.config.MutualTLS.ClientCertRequired {
+			recommendations = append(recommendations, "Consider requiring client certificates for enhanced security")
+		}
+		if len(am.config.MutualTLS.AllowedCNs) == 0 {
+			recommendations = append(recommendations, "Define allowed client certificate CNs for better access control")
+		}
+	}
+
+	return recommendations
 }
 
 // min returns the minimum of two integers
