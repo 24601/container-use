@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gorilla/mux"
@@ -749,31 +751,78 @@ func (api *ConfigurationAPI) handleDeleteTeam(w http.ResponseWriter, r *http.Req
 func (api *ConfigurationAPI) handleGetAuditLog(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
 	query := r.URL.Query()
-	// startDate := query.Get("start_date") // TODO: Implement date filtering
-	// endDate := query.Get("end_date")     // TODO: Implement date filtering
+	startDate := query.Get("start_date")
+	endDate := query.Get("end_date")
 	userID := query.Get("user_id")
 	action := query.Get("action")
 	resource := query.Get("resource")
+	limitStr := query.Get("limit")
+	offsetStr := query.Get("offset")
 
-	// TODO: Implement filtering logic based on query parameters
+	// Parse pagination parameters
+	limit := 50
+	offset := 0
+
+	if limitStr != "" {
+		if parsedLimit, err := strconv.Atoi(limitStr); err == nil && parsedLimit > 0 && parsedLimit <= 1000 {
+			limit = parsedLimit
+		}
+	}
+
+	if offsetStr != "" {
+		if parsedOffset, err := strconv.Atoi(offsetStr); err == nil && parsedOffset >= 0 {
+			offset = parsedOffset
+		}
+	}
+
+	// Parse date filters
+	var startTime, endTime time.Time
+	if startDate != "" {
+		if parsed, err := time.Parse("2006-01-02", startDate); err == nil {
+			startTime = parsed
+		} else if parsed, err := time.Parse(time.RFC3339, startDate); err == nil {
+			startTime = parsed
+		}
+	}
+
+	if endDate != "" {
+		if parsed, err := time.Parse("2006-01-02", endDate); err == nil {
+			endTime = parsed.Add(24 * time.Hour) // Include the entire end date
+		} else if parsed, err := time.Parse(time.RFC3339, endDate); err == nil {
+			endTime = parsed
+		}
+	}
 
 	api.configStore.mu.RLock()
 	defer api.configStore.mu.RUnlock()
 
 	auditLog := api.configStore.metadata.AuditTrail
 
-	// Apply filters (simplified implementation)
+	// Apply filters
 	filteredLog := make([]AuditEntry, 0, len(auditLog))
 	for _, entry := range auditLog {
 		include := true
 
+		// Date filtering
+		if !startTime.IsZero() && entry.Timestamp.Before(startTime) {
+			include = false
+		}
+		if !endTime.IsZero() && entry.Timestamp.After(endTime) {
+			include = false
+		}
+
+		// User filtering
 		if userID != "" && entry.UserID != userID {
 			include = false
 		}
-		if action != "" && entry.Action != action {
+
+		// Action filtering (supports partial matching)
+		if action != "" && !strings.Contains(strings.ToLower(entry.Action), strings.ToLower(action)) {
 			include = false
 		}
-		if resource != "" && entry.Resource != resource {
+
+		// Resource filtering (supports partial matching)
+		if resource != "" && !strings.Contains(strings.ToLower(entry.Resource), strings.ToLower(resource)) {
 			include = false
 		}
 
@@ -782,11 +831,32 @@ func (api *ConfigurationAPI) handleGetAuditLog(w http.ResponseWriter, r *http.Re
 		}
 	}
 
+	// Apply pagination
+	total := len(filteredLog)
+	start := offset
+	end := offset + limit
+
+	if start > total {
+		start = total
+	}
+	if end > total {
+		end = total
+	}
+
+	paginatedLog := filteredLog[start:end]
+
 	response := map[string]interface{}{
-		"entries": filteredLog,
-		"total":   len(filteredLog),
-		"limit":   50,
-		"offset":  0,
+		"entries": paginatedLog,
+		"total":   total,
+		"limit":   limit,
+		"offset":  offset,
+		"filters": map[string]interface{}{
+			"start_date": startDate,
+			"end_date":   endDate,
+			"user_id":    userID,
+			"action":     action,
+			"resource":   resource,
+		},
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -809,15 +879,75 @@ func (api *ConfigurationAPI) handleExportAuditLog(w http.ResponseWriter, r *http
 	case "csv":
 		w.Header().Set("Content-Type", "text/csv")
 		w.Header().Set("Content-Disposition", "attachment; filename=audit_log.csv")
-		// TODO: Implement CSV export logic
-		fmt.Fprintf(w, "timestamp,user_id,action,resource,details\n")
+
+		// Write CSV header
+		fmt.Fprintf(w, "audit_id,timestamp,user_id,action,resource,changes_count,metadata\n")
+
+		// Apply same filters as the regular audit log endpoint
+		query := r.URL.Query()
+		startDate := query.Get("start_date")
+		endDate := query.Get("end_date")
+		userID := query.Get("user_id")
+		action := query.Get("action")
+		resource := query.Get("resource")
+
+		// Parse date filters
+		var startTime, endTime time.Time
+		if startDate != "" {
+			if parsed, err := time.Parse("2006-01-02", startDate); err == nil {
+				startTime = parsed
+			} else if parsed, err := time.Parse(time.RFC3339, startDate); err == nil {
+				startTime = parsed
+			}
+		}
+
+		if endDate != "" {
+			if parsed, err := time.Parse("2006-01-02", endDate); err == nil {
+				endTime = parsed.Add(24 * time.Hour)
+			} else if parsed, err := time.Parse(time.RFC3339, endDate); err == nil {
+				endTime = parsed
+			}
+		}
+
+		// Filter and write CSV rows
 		for _, entry := range auditLog {
-			fmt.Fprintf(w, "%s,%s,%s,%s,\"%v\"\n",
-				entry.Timestamp.Format(time.RFC3339),
-				entry.UserID,
-				entry.Action,
-				entry.Resource,
-				entry.Metadata)
+			include := true
+
+			// Apply same filtering logic
+			if !startTime.IsZero() && entry.Timestamp.Before(startTime) {
+				include = false
+			}
+			if !endTime.IsZero() && entry.Timestamp.After(endTime) {
+				include = false
+			}
+			if userID != "" && entry.UserID != userID {
+				include = false
+			}
+			if action != "" && !strings.Contains(strings.ToLower(entry.Action), strings.ToLower(action)) {
+				include = false
+			}
+			if resource != "" && !strings.Contains(strings.ToLower(entry.Resource), strings.ToLower(resource)) {
+				include = false
+			}
+
+			if include {
+				// Escape CSV values and format metadata
+				metadataStr := ""
+				if entry.Metadata != nil {
+					if jsonData, err := json.Marshal(entry.Metadata); err == nil {
+						metadataStr = strings.ReplaceAll(string(jsonData), "\"", "\"\"") // Escape quotes
+					}
+				}
+
+				fmt.Fprintf(w, "%s,%s,%s,%s,%s,%d,\"%s\"\n",
+					escapeCsvField(entry.ID),
+					entry.Timestamp.Format(time.RFC3339),
+					escapeCsvField(entry.UserID),
+					escapeCsvField(entry.Action),
+					escapeCsvField(entry.Resource),
+					len(entry.Changes),
+					metadataStr)
+			}
 		}
 	case "json":
 		w.Header().Set("Content-Type", "application/json")
@@ -996,4 +1126,12 @@ func (api *ConfigurationAPI) validateTeam(team *Team) error {
 	}
 
 	return nil
+}
+
+// Helper function to escape CSV fields containing commas, quotes, or newlines
+func escapeCsvField(field string) string {
+	if strings.Contains(field, ",") || strings.Contains(field, "\"") || strings.Contains(field, "\n") {
+		return "\"" + strings.ReplaceAll(field, "\"", "\"\"") + "\""
+	}
+	return field
 }

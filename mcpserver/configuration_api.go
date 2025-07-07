@@ -556,12 +556,21 @@ func (api *ConfigurationAPI) authMiddleware(next http.Handler) http.Handler {
 			return
 		}
 
-		// Check authentication (simplified for now)
-		// TODO: Implement proper authentication validation
+		// Check authentication
 		userID := "system" // Default user for testing
 		if api.authManager != nil {
-			// In a real implementation, this would validate the authentication token
-			// and return the actual user ID
+			// Authenticate request using the auth manager
+			if authCtx := api.authManager.AuthenticateRequest(r.Context(), r); authCtx != nil {
+				userID = authCtx.Principal
+			} else {
+				// Authentication failed
+				api.structuredLogger.LogError(r.Context(), "auth_validation_error", fmt.Errorf("authentication failed"), map[string]interface{}{
+					"path":   r.URL.Path,
+					"method": r.Method,
+				})
+				http.Error(w, "Authentication required", http.StatusUnauthorized)
+				return
+			}
 		}
 
 		// Add user context
