@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"log/slog"
 	"os"
+	"time"
 
 	"dagger.io/dagger"
 	"github.com/dagger/container-use/environment"
@@ -57,6 +57,13 @@ type Tool struct {
 }
 
 func RunStdioServer(ctx context.Context, dag *dagger.Client) error {
+	// Initialize structured logging
+	InitializeStructuredLogging("Container Use MCP Server", "1.0.0")
+	logger := GetStructuredLogger()
+
+	// Create request context
+	ctx = CreateRequestContext(ctx)
+
 	s := server.NewMCPServer(
 		"Dagger",
 		"1.0.0",
@@ -67,7 +74,13 @@ func RunStdioServer(ctx context.Context, dag *dagger.Client) error {
 		s.AddTool(t.Definition, wrapToolWithClient(t, dag).Handler)
 	}
 
-	slog.Info("starting server")
+	// Log server startup
+	logger.LogSystemEvent(ctx, "server_startup", map[string]interface{}{
+		"server_name":    "Container Use MCP Server",
+		"server_version": "1.0.0",
+		"tool_count":     len(tools),
+		"transport":      "stdio",
+	})
 
 	stdioSrv := server.NewStdioServer(s)
 	stdioSrv.SetErrorLogger(log.Default()) // this should re-use our `slog` handler
@@ -87,11 +100,27 @@ func wrapTool(tool *Tool) *Tool {
 	return &Tool{
 		Definition: tool.Definition,
 		Handler: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			slog.Info("Tool called", "tool", tool.Definition.Name)
-			defer func() {
-				slog.Info("Tool finished", "tool", tool.Definition.Name)
-			}()
-			return tool.Handler(ctx, request)
+			// Create request context with ID
+			ctx = CreateRequestContext(ctx)
+
+			// Get structured logger
+			logger := GetStructuredLogger()
+
+			// Log tool invocation start
+			startTime := time.Now()
+			logger.LogToolInvocation(ctx, tool.Definition.Name, request, startTime)
+
+			// Execute the tool
+			result, err := tool.Handler(ctx, request)
+
+			// Calculate duration
+			duration := time.Since(startTime)
+
+			// Log tool completion
+			success := err == nil && (result == nil || !result.IsError)
+			logger.LogToolCompletion(ctx, tool.Definition.Name, success, duration, result, err)
+
+			return result, err
 		},
 	}
 }

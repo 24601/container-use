@@ -12,21 +12,33 @@ import (
 )
 
 // EnhancedMCPServer wraps the standard MCP server with additional functionality
-// including protocol version negotiation, authentication, and enhanced error handling
+// including protocol version negotiation, authentication, enhanced error handling, and structured logging
 type EnhancedMCPServer struct {
 	*server.MCPServer
 	negotiatedVersion string
 	supportedVersions []string
 	authManager       *AuthManager
+	structuredLogger  *StructuredLogger
 }
 
 // NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation and authentication capabilities
 func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...server.ServerOption) (*EnhancedMCPServer, error) {
 	baseServer := server.NewMCPServer(name, version, opts...)
 
+	// Initialize structured logging
+	structuredLogger := NewStructuredLogger(name, version)
+
 	// Initialize authentication manager
 	authManager, err := NewAuthManager(authConfig)
 	if err != nil {
+		configType := "none"
+		if authConfig != nil {
+			configType = authConfig.Type
+		}
+		structuredLogger.LogError(context.Background(), "server_initialization", err, map[string]interface{}{
+			"component":   "auth_manager",
+			"config_type": configType,
+		})
 		return nil, fmt.Errorf("failed to initialize authentication manager: %w", err)
 	}
 
@@ -35,10 +47,23 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		negotiatedVersion: GetLatestSupportedVersion(),
 		supportedVersions: SupportedProtocolVersions,
 		authManager:       authManager,
+		structuredLogger:  structuredLogger,
 	}
 
 	// Override the initialize handler to add version negotiation
 	enhanced.registerInitializeHandler()
+
+	// Log server initialization
+	authType := "none"
+	if authConfig != nil {
+		authType = authConfig.Type
+	}
+	structuredLogger.LogSystemEvent(context.Background(), "server_initialization", map[string]interface{}{
+		"server_name":        name,
+		"server_version":     version,
+		"auth_type":          authType,
+		"supported_versions": SupportedProtocolVersions,
+	})
 
 	return enhanced, nil
 }
@@ -62,26 +87,31 @@ func (s *EnhancedMCPServer) HandleInitializeWithVersionNegotiation(
 	id any,
 	request mcp.InitializeRequest,
 ) (*mcp.InitializeResult, error) {
+	// Create request context with ID
+	ctx = CreateRequestContext(ctx)
 
 	clientVersion := request.Params.ProtocolVersion
-	slog.Info("Client initialization request received",
-		"client_version", clientVersion,
-		"client_info", request.Params.ClientInfo)
+
+	// Log initialization request with structured logging
+	s.structuredLogger.LogRequest(ctx, "initialize", map[string]interface{}{
+		"client_version":      clientVersion,
+		"client_info":         request.Params.ClientInfo,
+		"client_capabilities": request.Params.Capabilities,
+	})
 
 	// Negotiate protocol version
 	negotiatedVersion, err := NegotiateProtocolVersion(clientVersion)
 	if err != nil {
-		slog.Warn("Protocol version negotiation encountered an issue",
-			"client_version", clientVersion,
-			"fallback_version", negotiatedVersion,
-			"error", err)
+		s.structuredLogger.LogError(ctx, "protocol_negotiation", err, map[string]interface{}{
+			"client_version":   clientVersion,
+			"fallback_version": negotiatedVersion,
+		})
 	}
 
 	s.negotiatedVersion = negotiatedVersion
 
-	slog.Info("Protocol version negotiated",
-		"client_requested", clientVersion,
-		"server_selected", negotiatedVersion)
+	// Log successful protocol negotiation
+	s.structuredLogger.LogProtocolNegotiation(ctx, clientVersion, GetLatestSupportedVersion(), negotiatedVersion, err == nil)
 
 	// Validate that the transport is supported for the negotiated version
 	// This would need to be determined based on the connection type

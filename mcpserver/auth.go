@@ -149,20 +149,23 @@ type AuthContext struct {
 
 // AuthManager handles authentication for MCP server requests
 type AuthManager struct {
-	config       *AuthConfig
-	oauth2Config *oauth2.Config
+	config           *AuthConfig
+	oauth2Config     *oauth2.Config
+	structuredLogger *StructuredLogger
 }
 
 // NewAuthManager creates a new authentication manager with the given configuration
 func NewAuthManager(config *AuthConfig) (*AuthManager, error) {
 	if config == nil {
 		return &AuthManager{
-			config: &AuthConfig{Type: "none"},
+			config:           &AuthConfig{Type: "none"},
+			structuredLogger: GetStructuredLogger(),
 		}, nil
 	}
 
 	manager := &AuthManager{
-		config: config,
+		config:           config,
+		structuredLogger: GetStructuredLogger(),
 	}
 
 	// Initialize OAuth2 configuration if specified
@@ -252,7 +255,11 @@ func (am *AuthManager) AuthenticateRequest(ctx context.Context, req *http.Reques
 		// Assign role and capabilities even for no-auth
 		am.assignRoleAndCapabilities(authCtx)
 
-		slog.Debug("Authentication bypassed (none)", "role", authCtx.Role)
+		// Log authentication event
+		am.structuredLogger.LogAuthentication(ctx, "none", authCtx.Principal, true, map[string]interface{}{
+			"role":         authCtx.Role,
+			"capabilities": authCtx.Capabilities,
+		})
 
 	case "api_key":
 		return am.authenticateAPIKey(req)
@@ -273,6 +280,7 @@ func (am *AuthManager) AuthenticateRequest(ctx context.Context, req *http.Reques
 
 // authenticateAPIKey handles API key authentication
 func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
+	ctx := CreateRequestContext(req.Context())
 	authCtx := &AuthContext{
 		Method: "api_key",
 	}
@@ -286,14 +294,19 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 	// Extract API key from header
 	apiKey := req.Header.Get(headerName)
 	if apiKey == "" {
-		slog.Debug("API key not found in request header", "header", headerName)
+		am.structuredLogger.LogAuthentication(ctx, "api_key", "", false, map[string]interface{}{
+			"reason": "api_key_missing",
+			"header": headerName,
+		})
 		return authCtx
 	}
 
 	// Get valid API keys
 	validKeys := am.getValidAPIKeys()
 	if len(validKeys) == 0 {
-		slog.Error("No valid API keys configured")
+		am.structuredLogger.LogError(ctx, "api_key_authentication", fmt.Errorf("no valid API keys configured"), map[string]interface{}{
+			"config_issue": "missing_api_keys",
+		})
 		return authCtx
 	}
 
@@ -306,12 +319,20 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 			// Assign role and capabilities
 			am.assignRoleAndCapabilities(authCtx)
 
-			slog.Info("API key authentication successful", "principal", authCtx.Principal, "role", authCtx.Role)
+			// Log successful authentication
+			am.structuredLogger.LogAuthentication(ctx, "api_key", authCtx.Principal, true, map[string]interface{}{
+				"role":         authCtx.Role,
+				"capabilities": authCtx.Capabilities,
+			})
 			return authCtx
 		}
 	}
 
-	slog.Warn("Invalid API key provided", "key_prefix", apiKey[:min(8, len(apiKey))])
+	// Log failed authentication
+	am.structuredLogger.LogAuthentication(ctx, "api_key", fmt.Sprintf("invalid_key:%s", apiKey[:min(8, len(apiKey))]+"..."), false, map[string]interface{}{
+		"reason":     "invalid_api_key",
+		"key_prefix": apiKey[:min(8, len(apiKey))],
+	})
 	return authCtx
 }
 
