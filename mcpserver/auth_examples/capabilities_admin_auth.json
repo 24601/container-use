@@ -1,0 +1,68 @@
+{
+  "type": "api_key",
+  "environment": "development",
+  "api_key": {
+    "keys": ["admin-key-12345"],
+    "header": "X-API-Key",
+    "env_var": "MCP_API_KEYS"
+  },
+  "capabilities": {
+    "default_role": "user",
+    "enable_audit_logging": true,
+    "principal_roles": {
+      "api_key:admin-ke...": "admin"
+    },
+    "roles": {
+      "admin": {
+        "name": "admin",
+        "description": "Full administrative access to all tools and resources",
+        "capabilities": [
+          "environment:create",
+          "environment:open",
+          "environment:update",
+          "environment:delete",
+          "environment:run_cmd",
+          "environment:file_read",
+          "environment:file_write",
+          "environment:file_delete",
+          "environment:file_list",
+          "environment:add_service",
+          "environment:checkpoint",
+          "system:admin"
+        ]
+      },
+      "developer": {
+        "name": "developer",
+        "description": "Standard developer access to environment operations",
+        "capabilities": [
+          "environment:create",
+          "environment:open",
+          "environment:update",
+          "environment:run_cmd",
+          "environment:file_read",
+          "environment:file_write",
+          "environment:file_list",
+          "environment:add_service",
+          "environment:checkpoint"
+        ]
+      },
+      "user": {
+        "name": "user",
+        "description": "Basic user access for read-only operations",
+        "capabilities": [
+          "environment:open",
+          "environment:file_read",
+          "environment:file_list"
+        ]
+      },
+      "readonly": {
+        "name": "readonly",
+        "description": "Read-only access to environments and files",
+        "capabilities": [
+          "environment:file_read",
+          "environment:file_list"
+        ]
+      }
+    }
+  }
+}

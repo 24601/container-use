@@ -242,15 +242,8 @@ func (s *EnhancedMCPServer) AuthorizeRequest(authCtx *AuthContext, operation str
 		return false
 	}
 
-	// Basic authorization logic - in a production system, you would implement
-	// more sophisticated role-based access control (RBAC) or attribute-based access control (ABAC)
-	slog.Info("Authorization granted",
-		"principal", authCtx.Principal,
-		"method", authCtx.Method,
-		"operation", operation,
-		"resource", resource)
-
-	return true
+	// Use capability-based security model for fine-grained authorization
+	return s.authManager.AuthorizeCapability(authCtx, operation, resource)
 }
 
 // ValidateAuthenticationForEnvironment ensures authentication is appropriate for the deployment environment

@@ -31,6 +31,9 @@ type AuthConfig struct {
 
 	// Environment-specific settings
 	Environment string `json:"environment"` // "development", "staging", "production"
+
+	// Capabilities configuration for fine-grained authorization
+	Capabilities *CapabilitiesConfig `json:"capabilities,omitempty"`
 }
 
 // APIKeyConfig contains API key authentication settings
@@ -87,6 +90,39 @@ type MutualTLSConfig struct {
 	AllowedCNs []string `json:"allowed_cns,omitempty"`
 }
 
+// CapabilitiesConfig defines authorization capabilities and roles
+type CapabilitiesConfig struct {
+	// DefaultRole is the default role assigned to authenticated users
+	DefaultRole string `json:"default_role"`
+
+	// Roles defines available roles and their capabilities
+	Roles map[string]*Role `json:"roles"`
+
+	// PrincipalRoles maps principals (API keys, user IDs) to specific roles
+	PrincipalRoles map[string]string `json:"principal_roles,omitempty"`
+
+	// EnableAuditLogging enables detailed capability-based audit logging
+	EnableAuditLogging bool `json:"enable_audit_logging"`
+}
+
+// Role defines a set of capabilities
+type Role struct {
+	// Name of the role
+	Name string `json:"name"`
+
+	// Description of the role
+	Description string `json:"description"`
+
+	// Capabilities are the allowed operations for this role
+	Capabilities []string `json:"capabilities"`
+
+	// ResourcePermissions define granular permissions for specific resources
+	ResourcePermissions map[string][]string `json:"resource_permissions,omitempty"`
+
+	// Inherits allows roles to inherit capabilities from other roles
+	Inherits []string `json:"inherits,omitempty"`
+}
+
 // AuthContext contains authentication information for a request
 type AuthContext struct {
 	// Authenticated indicates if the request is authenticated
@@ -103,6 +139,12 @@ type AuthContext struct {
 
 	// ClientCert contains client certificate information (for mutual TLS)
 	ClientCert *tls.Certificate
+
+	// Role contains the assigned role for this authenticated principal
+	Role string
+
+	// Capabilities contains the effective capabilities for this principal
+	Capabilities []string
 }
 
 // AuthManager handles authentication for MCP server requests
@@ -137,9 +179,19 @@ func NewAuthManager(config *AuthConfig) (*AuthManager, error) {
 		}
 	}
 
+	// Initialize default capabilities if not specified
+	if config.Capabilities == nil {
+		config.Capabilities = manager.getDefaultCapabilities()
+	}
+
 	// Validate configuration
 	if err := manager.validateConfig(); err != nil {
 		return nil, fmt.Errorf("invalid authentication configuration: %w", err)
+	}
+
+	// Validate capabilities configuration
+	if err := manager.ValidateCapabilitiesConfig(); err != nil {
+		return nil, fmt.Errorf("invalid capabilities configuration: %w", err)
 	}
 
 	slog.Info("Authentication manager initialized",
@@ -196,7 +248,11 @@ func (am *AuthManager) AuthenticateRequest(ctx context.Context, req *http.Reques
 	case "none":
 		authCtx.Authenticated = true
 		authCtx.Principal = "anonymous"
-		slog.Debug("Authentication bypassed (none)")
+
+		// Assign role and capabilities even for no-auth
+		am.assignRoleAndCapabilities(authCtx)
+
+		slog.Debug("Authentication bypassed (none)", "role", authCtx.Role)
 
 	case "api_key":
 		return am.authenticateAPIKey(req)
@@ -246,7 +302,11 @@ func (am *AuthManager) authenticateAPIKey(req *http.Request) *AuthContext {
 		if subtle.ConstantTimeCompare([]byte(apiKey), []byte(validKey)) == 1 {
 			authCtx.Authenticated = true
 			authCtx.Principal = fmt.Sprintf("api_key:%s", apiKey[:min(8, len(apiKey))]+"...")
-			slog.Info("API key authentication successful", "principal", authCtx.Principal)
+
+			// Assign role and capabilities
+			am.assignRoleAndCapabilities(authCtx)
+
+			slog.Info("API key authentication successful", "principal", authCtx.Principal, "role", authCtx.Role)
 			return authCtx
 		}
 	}
@@ -293,7 +353,11 @@ func (am *AuthManager) authenticateOAuth2(ctx context.Context, req *http.Request
 		authCtx.Claims = map[string]interface{}{
 			"access_token": tokenString,
 		}
-		slog.Info("OAuth2 authentication successful")
+
+		// Assign role and capabilities
+		am.assignRoleAndCapabilities(authCtx)
+
+		slog.Info("OAuth2 authentication successful", "principal", authCtx.Principal, "role", authCtx.Role)
 	} else {
 		slog.Warn("Invalid OAuth2 token")
 	}
@@ -348,7 +412,11 @@ func (am *AuthManager) authenticateMutualTLS(req *http.Request) *AuthContext {
 
 		authCtx.Authenticated = true
 		authCtx.Principal = fmt.Sprintf("mtls:%s", clientCert.Subject.CommonName)
-		slog.Info("Mutual TLS authentication successful", "cn", clientCert.Subject.CommonName)
+
+		// Assign role and capabilities
+		am.assignRoleAndCapabilities(authCtx)
+
+		slog.Info("Mutual TLS authentication successful", "cn", clientCert.Subject.CommonName, "role", authCtx.Role)
 	}
 
 	return authCtx
@@ -446,6 +514,253 @@ func (am *AuthManager) GetTLSConfig() (*tls.Config, error) {
 	}
 
 	return tlsConfig, nil
+}
+
+// getDefaultCapabilities returns default capability configuration
+func (am *AuthManager) getDefaultCapabilities() *CapabilitiesConfig {
+	return &CapabilitiesConfig{
+		DefaultRole: "user",
+		Roles: map[string]*Role{
+			"admin": {
+				Name:        "admin",
+				Description: "Full administrative access to all tools and resources",
+				Capabilities: []string{
+					"environment:create", "environment:open", "environment:update", "environment:delete",
+					"environment:run_cmd", "environment:file_read", "environment:file_write",
+					"environment:file_delete", "environment:file_list", "environment:add_service",
+					"environment:checkpoint", "tool_call", "system:admin",
+				},
+			},
+			"developer": {
+				Name:        "developer",
+				Description: "Standard developer access to environment operations",
+				Capabilities: []string{
+					"environment:create", "environment:open", "environment:update",
+					"environment:run_cmd", "environment:file_read", "environment:file_write",
+					"environment:file_list", "environment:add_service", "environment:checkpoint", "tool_call",
+				},
+			},
+			"user": {
+				Name:        "user",
+				Description: "Basic user access for read-only operations",
+				Capabilities: []string{
+					"environment:open", "environment:file_read", "environment:file_list", "tool_call",
+				},
+			},
+			"readonly": {
+				Name:        "readonly",
+				Description: "Read-only access to environments and files",
+				Capabilities: []string{
+					"environment:file_read", "environment:file_list", "tool_call",
+				},
+			},
+		},
+		PrincipalRoles:     make(map[string]string),
+		EnableAuditLogging: true,
+	}
+}
+
+// assignRoleAndCapabilities assigns role and capabilities to an authenticated context
+func (am *AuthManager) assignRoleAndCapabilities(authCtx *AuthContext) {
+	if am.config.Capabilities == nil {
+		authCtx.Role = "user"
+		authCtx.Capabilities = []string{}
+		return
+	}
+
+	// Check if principal has a specific role assignment
+	if role, exists := am.config.Capabilities.PrincipalRoles[authCtx.Principal]; exists {
+		authCtx.Role = role
+	} else {
+		// Use default role
+		authCtx.Role = am.config.Capabilities.DefaultRole
+		if authCtx.Role == "" {
+			authCtx.Role = "user"
+		}
+	}
+
+	// Get capabilities for the assigned role
+	authCtx.Capabilities = am.getEffectiveCapabilities(authCtx.Role)
+}
+
+// getEffectiveCapabilities resolves all capabilities for a role, including inherited ones
+func (am *AuthManager) getEffectiveCapabilities(roleName string) []string {
+	if am.config.Capabilities == nil || am.config.Capabilities.Roles == nil {
+		return []string{}
+	}
+
+	visited := make(map[string]bool)
+	capabilities := make(map[string]bool)
+
+	am.resolveRoleCapabilities(roleName, visited, capabilities)
+
+	// Convert map to slice
+	result := make([]string, 0, len(capabilities))
+	for capability := range capabilities {
+		result = append(result, capability)
+	}
+
+	return result
+}
+
+// resolveRoleCapabilities recursively resolves role capabilities including inheritance
+func (am *AuthManager) resolveRoleCapabilities(roleName string, visited map[string]bool, capabilities map[string]bool) {
+	if visited[roleName] {
+		return // Avoid circular inheritance
+	}
+	visited[roleName] = true
+
+	role, exists := am.config.Capabilities.Roles[roleName]
+	if !exists {
+		slog.Warn("Role not found", "role", roleName)
+		return
+	}
+
+	// Add direct capabilities
+	for _, capability := range role.Capabilities {
+		capabilities[capability] = true
+	}
+
+	// Resolve inherited capabilities
+	for _, inheritedRole := range role.Inherits {
+		am.resolveRoleCapabilities(inheritedRole, visited, capabilities)
+	}
+}
+
+// AuthorizeCapability checks if a principal has the required capability for an operation
+func (am *AuthManager) AuthorizeCapability(authCtx *AuthContext, operation string, resource string) bool {
+	if !authCtx.Authenticated {
+		if am.config.Capabilities.EnableAuditLogging {
+			slog.Warn("Authorization denied: unauthenticated request",
+				"operation", operation,
+				"resource", resource)
+		}
+		return false
+	}
+
+	// Check if the principal has the required capability
+	requiredCapability := operation
+	hasCapability := am.hasCapability(authCtx.Capabilities, requiredCapability)
+
+	// Also check resource-specific permissions if defined
+	if !hasCapability && am.config.Capabilities != nil && am.config.Capabilities.Roles != nil {
+		if role, exists := am.config.Capabilities.Roles[authCtx.Role]; exists {
+			if resourcePerms, resourceExists := role.ResourcePermissions[resource]; resourceExists {
+				hasCapability = am.hasCapability(resourcePerms, operation)
+			}
+		}
+	}
+
+	// Log authorization decision for audit
+	if am.config.Capabilities.EnableAuditLogging {
+		if hasCapability {
+			slog.Info("Authorization granted",
+				"principal", authCtx.Principal,
+				"role", authCtx.Role,
+				"operation", operation,
+				"resource", resource,
+				"required_capability", requiredCapability)
+		} else {
+			slog.Warn("Authorization denied: insufficient capabilities",
+				"principal", authCtx.Principal,
+				"role", authCtx.Role,
+				"operation", operation,
+				"resource", resource,
+				"required_capability", requiredCapability,
+				"available_capabilities", authCtx.Capabilities)
+		}
+	}
+
+	return hasCapability
+}
+
+// hasCapability checks if a capability exists in a list of capabilities
+func (am *AuthManager) hasCapability(capabilities []string, requiredCapability string) bool {
+	for _, capability := range capabilities {
+		if capability == requiredCapability {
+			return true
+		}
+		// Support wildcard capabilities (e.g., "environment:*" matches "environment:create")
+		if strings.HasSuffix(capability, ":*") {
+			prefix := strings.TrimSuffix(capability, "*")
+			if strings.HasPrefix(requiredCapability, prefix) {
+				return true
+			}
+		}
+		// Support global admin capability
+		if capability == "system:admin" {
+			return true
+		}
+	}
+	return false
+}
+
+// GetPrincipalCapabilities returns the capabilities for a given principal
+func (am *AuthManager) GetPrincipalCapabilities(principal string) []string {
+	if am.config.Capabilities == nil {
+		return []string{}
+	}
+
+	role := am.config.Capabilities.DefaultRole
+	if specificRole, exists := am.config.Capabilities.PrincipalRoles[principal]; exists {
+		role = specificRole
+	}
+
+	return am.getEffectiveCapabilities(role)
+}
+
+// ValidateCapabilitiesConfig validates the capabilities configuration
+func (am *AuthManager) ValidateCapabilitiesConfig() error {
+	if am.config.Capabilities == nil {
+		return nil // No capabilities config is valid
+	}
+
+	config := am.config.Capabilities
+
+	// Validate default role exists
+	if config.DefaultRole != "" {
+		if _, exists := config.Roles[config.DefaultRole]; !exists {
+			return fmt.Errorf("default role '%s' not found in roles configuration", config.DefaultRole)
+		}
+	}
+
+	// Validate principal role assignments
+	for principal, role := range config.PrincipalRoles {
+		if _, exists := config.Roles[role]; !exists {
+			return fmt.Errorf("role '%s' assigned to principal '%s' not found in roles configuration", role, principal)
+		}
+	}
+
+	// Validate role inheritance
+	for roleName, role := range config.Roles {
+		visited := make(map[string]bool)
+		if err := am.validateRoleInheritance(roleName, role, visited); err != nil {
+			return fmt.Errorf("invalid role inheritance for '%s': %w", roleName, err)
+		}
+	}
+
+	return nil
+}
+
+// validateRoleInheritance checks for circular inheritance in roles
+func (am *AuthManager) validateRoleInheritance(roleName string, role *Role, visited map[string]bool) error {
+	if visited[roleName] {
+		return fmt.Errorf("circular inheritance detected for role '%s'", roleName)
+	}
+	visited[roleName] = true
+
+	for _, inheritedRoleName := range role.Inherits {
+		inheritedRole, exists := am.config.Capabilities.Roles[inheritedRoleName]
+		if !exists {
+			return fmt.Errorf("inherited role '%s' not found", inheritedRoleName)
+		}
+		if err := am.validateRoleInheritance(inheritedRoleName, inheritedRole, visited); err != nil {
+			return err
+		}
+	}
+
+	delete(visited, roleName) // Allow the same role to appear in different inheritance chains
+	return nil
 }
 
 // min returns the minimum of two integers

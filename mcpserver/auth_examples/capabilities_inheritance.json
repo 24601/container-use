@@ -1,0 +1,72 @@
+{
+  "type": "oauth2",
+  "environment": "production",
+  "oauth2": {
+    "client_id": "your-oauth2-client-id",
+    "client_secret": "your-oauth2-client-secret",
+    "auth_url": "https://auth.example.com/oauth2/authorize",
+    "token_url": "https://auth.example.com/oauth2/token",
+    "redirect_url": "https://your-app.com/oauth2/callback",
+    "scopes": ["read", "write"]
+  },
+  "capabilities": {
+    "default_role": "readonly",
+    "enable_audit_logging": true,
+    "principal_roles": {
+      "oauth2:admin@company.com": "senior_developer",
+      "oauth2:dev@company.com": "developer"
+    },
+    "roles": {
+      "readonly": {
+        "name": "readonly",
+        "description": "Read-only access to environments and files",
+        "capabilities": [
+          "environment:file_read",
+          "environment:file_list"
+        ]
+      },
+      "user": {
+        "name": "user",
+        "description": "Basic user access including environment viewing",
+        "capabilities": [
+          "environment:open"
+        ],
+        "inherits": ["readonly"]
+      },
+      "developer": {
+        "name": "developer",
+        "description": "Standard developer access to environment operations",
+        "capabilities": [
+          "environment:create",
+          "environment:update",
+          "environment:run_cmd",
+          "environment:file_write",
+          "environment:add_service",
+          "environment:checkpoint"
+        ],
+        "inherits": ["user"],
+        "resource_permissions": {
+          "environment:development": ["environment:delete"],
+          "environment:staging": ["environment:file_delete"]
+        }
+      },
+      "senior_developer": {
+        "name": "senior_developer",
+        "description": "Senior developer with additional permissions",
+        "capabilities": [
+          "environment:delete",
+          "environment:file_delete"
+        ],
+        "inherits": ["developer"]
+      },
+      "admin": {
+        "name": "admin",
+        "description": "Full administrative access",
+        "capabilities": [
+          "system:admin"
+        ],
+        "inherits": ["senior_developer"]
+      }
+    }
+  }
+}
