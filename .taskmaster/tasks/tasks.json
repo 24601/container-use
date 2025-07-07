@@ -784,7 +784,7 @@
             "description": "Retrieve 'User Login' audit logs from storage and verify completeness, integrity, and correct formatting.",
             "dependencies": [],
             "details": "Check that all expected fields are present and that logs are readable and unaltered.",
-            "status": "in-progress",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -793,7 +793,7 @@
             "description": "Retrieve 'Access Rights Modification' audit logs from storage and verify completeness, integrity, and correct formatting.",
             "dependencies": [],
             "details": "Check that all expected fields are present and that logs are readable and unaltered.",
-            "status": "in-progress",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1287,7 +1287,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T17:06:34.213Z",
+      "updated": "2025-07-07T17:23:25.718Z",
       "description": "Tasks for master context"
     }
   }
