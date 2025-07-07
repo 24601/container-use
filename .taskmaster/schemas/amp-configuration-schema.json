@@ -74,15 +74,15 @@
           "type": "array",
           "description": "List of allowed tools or tool patterns. Supports wildcards (*)",
           "items": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/definitions/allowlistPattern"
           },
           "minItems": 1,
           "uniqueItems": true,
           "examples": [
             ["environment_create", "environment_run_cmd"],
-            ["environment_*"],
-            ["*"]
+            ["environment_*", "cu_*"],
+            ["*"],
+            ["mcp__container-use__environment_*"]
           ]
         },
         "disabled": {
@@ -99,12 +99,13 @@
           "type": "array",
           "description": "List of tools to automatically approve without user confirmation",
           "items": {
-            "type": "string",
-            "minLength": 1
+            "$ref": "#/definitions/allowlistPattern"
           },
           "uniqueItems": true,
           "examples": [
-            ["environment_create", "environment_file_read"]
+            ["environment_create", "environment_file_read"],
+            ["environment_file_*"],
+            ["cu_list", "cu_version"]
           ]
         },
         "working_directory": {
@@ -144,15 +145,123 @@
       "description": "Standard Container Use tool identifiers",
       "enum": [
         "environment_create",
-        "environment_add_service",
-        "environment_update", 
-        "environment_run_cmd",
         "environment_open",
-        "environment_file_write",
+        "environment_update",
+        "environment_list", 
+        "environment_run_cmd",
         "environment_file_read",
+        "environment_file_write",
         "environment_file_list",
         "environment_file_delete",
+        "environment_add_service",
         "environment_checkpoint"
+      ]
+    },
+    "containerUseCLICommands": {
+      "type": "string", 
+      "description": "Container Use CLI command identifiers",
+      "enum": [
+        "cu_list",
+        "cu_checkout", 
+        "cu_delete",
+        "cu_diff",
+        "cu_log",
+        "cu_merge",
+        "cu_watch",
+        "cu_version",
+        "cu_stdio",
+        "cu_terminal",
+        "cu_completion",
+        "cu_help"
+      ]
+    },
+    "containerUseMCPPrefixed": {
+      "type": "string",
+      "description": "MCP-prefixed Container Use tool identifiers", 
+      "enum": [
+        "mcp__container-use__environment_create",
+        "mcp__container-use__environment_open",
+        "mcp__container-use__environment_update",
+        "mcp__container-use__environment_list",
+        "mcp__container-use__environment_run_cmd",
+        "mcp__container-use__environment_file_read",
+        "mcp__container-use__environment_file_write",
+        "mcp__container-use__environment_file_list",
+        "mcp__container-use__environment_file_delete",
+        "mcp__container-use__environment_add_service",
+        "mcp__container-use__environment_checkpoint"
+      ]
+    },
+    "allowlistPattern": {
+      "type": "string",
+      "description": "Allowlist pattern supporting wildcards and known Container Use tools",
+      "anyOf": [
+        {
+          "pattern": "^\\*$",
+          "description": "Wildcard to allow all tools"
+        },
+        {
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*\\*$",
+          "description": "Prefix wildcard (e.g., environment_*, mcp__container-use__environment_*)"
+        },
+        {
+          "pattern": "^\\*[a-zA-Z0-9_][a-zA-Z0-9_-]*$",
+          "description": "Suffix wildcard (e.g., *_create, *_read)"
+        },
+        {
+          "enum": [
+            "environment_create",
+            "environment_open",
+            "environment_update",
+            "environment_list", 
+            "environment_run_cmd",
+            "environment_file_read",
+            "environment_file_write",
+            "environment_file_list",
+            "environment_file_delete",
+            "environment_add_service",
+            "environment_checkpoint"
+          ],
+          "description": "Standard Container Use tool identifiers"
+        },
+        {
+          "enum": [
+            "cu_list",
+            "cu_checkout", 
+            "cu_delete",
+            "cu_diff",
+            "cu_log",
+            "cu_merge",
+            "cu_watch",
+            "cu_version",
+            "cu_stdio",
+            "cu_terminal",
+            "cu_completion",
+            "cu_help"
+          ],
+          "description": "Container Use CLI command identifiers"
+        },
+        {
+          "enum": [
+            "mcp__container-use__environment_create",
+            "mcp__container-use__environment_open",
+            "mcp__container-use__environment_update",
+            "mcp__container-use__environment_list",
+            "mcp__container-use__environment_run_cmd",
+            "mcp__container-use__environment_file_read",
+            "mcp__container-use__environment_file_write",
+            "mcp__container-use__environment_file_list",
+            "mcp__container-use__environment_file_delete",
+            "mcp__container-use__environment_add_service",
+            "mcp__container-use__environment_checkpoint"
+          ],
+          "description": "MCP-prefixed Container Use tool identifiers"
+        },
+        {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_-]*$",
+          "description": "Custom tool name matching standard naming conventions"
+        }
       ]
     }
   },

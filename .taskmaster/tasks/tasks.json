@@ -557,112 +557,135 @@
           3,
           5
         ],
-        "status": "pending",
+        "status": "in-progress",
         "subtasks": [
           {
             "id": 1,
-            "title": "Identify Supported Tools for Allowlisting",
-            "description": "List all tools and systems that require allowlist integration.",
+            "title": "Requirements Gathering",
+            "description": "Collect and document all requirements for the allowlisting system, including supported tools and wildcard pattern handling.",
             "dependencies": [],
-            "details": "Create an inventory of tools (e.g., firewalls, application launchers, email gateways) that will use the allowlist.",
-            "status": "pending",
+            "details": "Engage stakeholders to ensure comprehensive understanding of needs.\n<info added on 2025-07-07T14:31:33.853Z>\nCompleted comprehensive requirements gathering for Container Use tools allowlisting. Key findings:\n\nIdentified Tools for Allowlisting:\n\n1. MCP Server Tools (Primary)\n- environment_create, environment_open, environment_update, environment_list\n- environment_file_read, environment_file_write, environment_file_list, environment_file_delete  \n- environment_run_cmd, environment_add_service, environment_checkpoint\n- Both direct names and MCP-prefixed versions (mcp__container-use__environment_*)\n\n2. CLI Commands\n- cu list, cu checkout, cu delete, cu diff, cu log, cu merge, cu watch\n- cu version, cu stdio, cu terminal, cu completion, cu help\n\n3. Current Allowlist Patterns\n- Existing amp.mdc uses: environment_*, mcp__container-use__environment_*, list_*, get_*\n- Wildcard patterns already supported and in use\n\n4. Security Requirements\n- Pattern-based allowlisting for flexibility (environment_*)\n- Dual namespacing support (direct + MCP-prefixed)\n- Integration with existing validation and timeout controls\n- Repository-level configuration inheritance\n- Support for both global and per-project allowlists\n\n5. Recommended Allowlist Format\nallowlist:\n  - \"environment_*\"\n  - \"mcp__container-use__environment_*\"  \n  - \"cu_*\"\n  - \"list_*\"\n  - \"get_*\"\n\nRequirements gathering complete. Ready to proceed with schema validation design.\n</info added on 2025-07-07T14:31:33.853Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 2,
-            "title": "Define Allowlist Format Specification",
-            "description": "Specify the canonical format for allowlist entries, including structure and supported fields.",
+            "title": "Schema Validation",
+            "description": "Design and validate the schema for storing allowlisted entries, ensuring compatibility with multiple tool formats.",
             "dependencies": [
               1
             ],
-            "details": "Document the schema (e.g., JSON, YAML) and required fields (e.g., tool name, entity type, value, wildcard support).",
-            "status": "pending",
+            "details": "Use automated tools for schema validation.\n<info added on 2025-07-07T14:47:32.947Z>\nSchema validation design and implementation completed successfully.\n\nKey accomplishments:\n\n1. Enhanced schema structure with comprehensive Container Use tool definitions, CLI command support, MCP-prefixed tool identifier support, and improved wildcard pattern matching for complex prefixes.\n2. Allowlist pattern validation now supports basic wildcards (\"*\"), prefix wildcards (e.g., \"environment_*\", \"cu_*\", \"mcp__container-use__environment_*\"), suffix wildcards (e.g., \"*_create\", \"*_read\"), validates known Container Use tools against specific enums, and accepts custom tool names with enforced naming conventions.\n3. Comprehensive test coverage established with 10 test cases covering valid and invalid scenarios, including wildcard patterns, specific tool validation, edge cases, and validation for MCP-prefixed tools and CLI commands. All tests are passing with 100% success rate.\n4. Schema features include use of anyOf for flexible pattern matching, backward compatibility with existing configurations, clear error messages for invalid patterns, and support for both global and tool-specific allowlists.\n\nThe enhanced schema now fully supports all Container Use tools identified in requirements gathering, including environment management, file operations, CLI commands, and MCP-prefixed variants with robust wildcard support.\n</info added on 2025-07-07T14:47:32.947Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 3,
-            "title": "Map Tool-Specific Formats to Allowlist Schema",
-            "description": "Implement a mapping function for each tool to convert its native allowlist format to the canonical schema.",
+            "title": "Wildcard Pattern Edge Case Handling",
+            "description": "Develop logic to handle complex wildcard patterns, including edge cases and potential security vulnerabilities.",
             "dependencies": [
               2
             ],
-            "details": "For each tool, write a function that parses its allowlist and outputs entries in the unified format.",
+            "details": "Implement unit tests for wildcard logic.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 4,
-            "title": "Implement Wildcard Pattern Parsing",
-            "description": "Develop a function to parse and recognize wildcard patterns in allowlist entries.",
+            "title": "Integration Testing with Supported Tools",
+            "description": "Conduct thorough integration testing with each supported tool to ensure seamless allowlisting functionality.",
             "dependencies": [
-              2
+              3
             ],
-            "details": "Support common wildcard characters (e.g., *, ?) and ensure correct parsing for different entity types (e.g., IPs, domains).",
+            "details": "Use mock environments for each tool.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 5,
-            "title": "Implement Wildcard Matching Logic",
-            "description": "Create a function to match incoming entities against allowlist entries with wildcard support.",
+            "title": "Security Review",
+            "description": "Perform a comprehensive security review of the allowlisting system to identify potential vulnerabilities.",
             "dependencies": [
               4
             ],
-            "details": "Ensure the matching logic is robust and handles edge cases (e.g., overlapping wildcards, invalid patterns).",
+            "details": "Engage external security experts for review.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 6,
-            "title": "Design Allowlist Configuration Storage",
-            "description": "Define and implement a secure storage mechanism for allowlist configurations.",
+            "title": "Documentation Development",
+            "description": "Create detailed documentation for the allowlisting system, including user guides and technical specifications.",
             "dependencies": [
-              2
+              5
             ],
-            "details": "Choose a storage backend (e.g., file, database), implement read/write operations, and ensure access controls.",
+            "details": "Use clear, concise language for user documentation.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 7,
-            "title": "Implement Security Enforcement Logic",
-            "description": "Develop the enforcement mechanism that checks entities against the allowlist before granting access.",
+            "title": "CI/CD Integration Planning",
+            "description": "Plan the integration of the allowlisting system with CI/CD pipelines for automated deployment and testing.",
             "dependencies": [
-              3,
-              5,
               6
             ],
-            "details": "Integrate mapping, wildcard matching, and configuration storage to enforce allowlist policies at runtime.",
+            "details": "Use existing CI/CD infrastructure for integration.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 8,
-            "title": "Develop Test Cases for Allowlist Scenarios",
-            "description": "Write comprehensive test cases covering various allowlist scenarios, including wildcards and edge cases.",
+            "title": "Deployment Planning",
+            "description": "Develop a phased deployment plan to minimize disruptions and ensure smooth rollout of the allowlisting system.",
             "dependencies": [
-              5,
               7
             ],
-            "details": "Include tests for exact matches, wildcard matches, invalid entries, and unauthorized access attempts.",
+            "details": "Include rollback strategies in the plan.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 9,
-            "title": "Execute Automated Allowlist Scenario Tests",
-            "description": "Run the developed test cases to validate allowlist logic and enforcement.",
-            "dependencies": [],
-            "details": "Automate test execution and collect results for analysis.",
+            "title": "Pilot Testing",
+            "description": "Conduct pilot testing in a controlled environment to validate the allowlisting system's functionality and performance.",
+            "dependencies": [
+              8
+            ],
+            "details": "Monitor system logs and user feedback.",
             "status": "pending",
             "testStrategy": ""
           },
           {
             "id": 10,
-            "title": "Review and Document Security and Testing Outcomes",
-            "description": "Analyze test results, document findings, and update documentation for allowlist implementation and enforcement.",
-            "dependencies": [],
-            "details": "Summarize test coverage, identify gaps, and provide clear documentation for future maintenance.",
+            "title": "Edge Case Validation",
+            "description": "Validate the allowlisting system's handling of edge cases, including unexpected input and boundary conditions.",
+            "dependencies": [
+              9
+            ],
+            "details": "Use fuzz testing for edge case validation.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 11,
+            "title": "Final Security Audit",
+            "description": "Perform a final security audit before deployment to ensure the allowlisting system meets all security standards.",
+            "dependencies": [
+              10
+            ],
+            "details": "Address any vulnerabilities identified during the audit.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 12,
+            "title": "Deployment Execution",
+            "description": "Execute the deployment plan, monitoring the system for any issues and making necessary adjustments.",
+            "dependencies": [
+              11
+            ],
+            "details": "Maintain continuous monitoring post-deployment.",
             "status": "pending",
             "testStrategy": ""
           }
@@ -1264,7 +1287,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T14:23:02.593Z",
+      "updated": "2025-07-07T14:47:50.778Z",
       "description": "Tasks for master context"
     }
   }
