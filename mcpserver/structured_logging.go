@@ -367,6 +367,29 @@ func CreateRequestContext(parent context.Context) context.Context {
 }
 
 // Global structured logger instance
+// LogAudit logs audit events with structured context
+func (sl *StructuredLogger) LogAudit(ctx context.Context, operation string, details map[string]interface{}) {
+	requestID := GetRequestID(ctx)
+
+	logCtx := LogContext{
+		RequestID: requestID,
+		Timestamp: time.Now().UTC(),
+		Component: "audit",
+		Operation: operation,
+		Metadata:  details,
+	}
+
+	sl.logger.InfoContext(ctx, "Audit event",
+		"request_id", logCtx.RequestID,
+		"timestamp", logCtx.Timestamp.Format(time.RFC3339),
+		"component", logCtx.Component,
+		"operation", logCtx.Operation,
+		"service_name", sl.serviceName,
+		"service_version", sl.version,
+		"audit_details", details,
+	)
+}
+
 var globalStructuredLogger *StructuredLogger
 
 // InitializeStructuredLogging initializes the global structured logger

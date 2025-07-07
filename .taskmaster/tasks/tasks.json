@@ -316,7 +316,7 @@
               1
             ],
             "details": "Acceptance criteria: Designs are reviewed and approved by stakeholders, covering all configuration use cases.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -327,7 +327,7 @@
               1
             ],
             "details": "Acceptance criteria: API endpoints are documented, tested, and support authentication and authorization.",
-            "status": "pending",
+            "status": "in-progress",
             "testStrategy": ""
           },
           {
@@ -1264,7 +1264,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T06:59:10.352Z",
+      "updated": "2025-07-07T07:07:58.583Z",
       "description": "Tasks for master context"
     }
   }
