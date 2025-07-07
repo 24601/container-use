@@ -9,6 +9,8 @@ This package extends the Container Use MCP server with enhanced protocol version
 - **Transport Validation**: Ensures protocol versions are compatible with selected transport methods
 - **Enhanced Error Handling**: Graceful fallback with detailed logging for version negotiation issues
 - **Comprehensive Testing**: Full test coverage for all version negotiation scenarios
+- **Security Allowlisting**: Fine-grained access control for Container Use tools with wildcard pattern support
+- **Amp Integration**: Seamless integration with Amp's agent environment and configuration management
 
 ## Supported Protocol Versions
 
@@ -163,6 +165,36 @@ The server gracefully handles various error conditions:
 - **Invalid Version Formats**: Falls back to oldest supported version
 - **Transport Incompatibility**: Returns clear error with supported alternatives
 - **Missing Version Info**: Provides default capabilities with error logging
+
+## Security Allowlisting
+
+The MCP server includes a comprehensive allowlisting system for secure tool access control:
+
+### Quick Start
+
+```yaml
+# Basic allowlist configuration
+allowlist:
+  - "environment_*"           # All environment tools
+  - "cu_*"                   # All CLI commands
+  - "mcp__container-use__*"  # MCP-prefixed tools
+```
+
+### Supported Patterns
+
+- **Exact Match**: `"environment_create"` - Allows specific tool only
+- **Prefix Wildcard**: `"environment_*"` - Allows all tools starting with "environment_"
+- **MCP Namespace**: `"mcp__container-use__environment_*"` - MCP-prefixed tools
+
+### Security Features
+
+- ✅ Input validation and injection prevention
+- ✅ Wildcard pattern validation
+- ✅ Schema-based configuration validation
+- ✅ Comprehensive audit logging
+- ✅ Integration with authentication systems
+
+For detailed configuration and usage, see the [Allowlisting Guide](./ALLOWLIST_GUIDE.md).
 
 ## Future Enhancements
 
