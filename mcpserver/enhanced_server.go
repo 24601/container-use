@@ -13,7 +13,7 @@ import (
 )
 
 // EnhancedMCPServer wraps the standard MCP server with additional functionality
-// including protocol version negotiation, authentication, enhanced error handling, structured logging, and monitoring
+// including protocol version negotiation, authentication, enhanced error handling, structured logging, monitoring, and robust context gathering
 type EnhancedMCPServer struct {
 	*server.MCPServer
 	negotiatedVersion string
@@ -21,6 +21,7 @@ type EnhancedMCPServer struct {
 	authManager       *AuthManager
 	structuredLogger  *StructuredLogger
 	monitoringSystem  *MonitoringSystem
+	contextGatherer   *ContextGatherer
 }
 
 // NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation, authentication capabilities, and monitoring
@@ -47,6 +48,9 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 	// Initialize monitoring system
 	monitoringSystem := NewMonitoringSystem(GetDefaultMonitoringConfig(), structuredLogger)
 
+	// Initialize context gatherer
+	contextGatherer := NewContextGatherer(structuredLogger)
+
 	enhanced := &EnhancedMCPServer{
 		MCPServer:         baseServer,
 		negotiatedVersion: GetLatestSupportedVersion(),
@@ -54,6 +58,7 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		authManager:       authManager,
 		structuredLogger:  structuredLogger,
 		monitoringSystem:  monitoringSystem,
+		contextGatherer:   contextGatherer,
 	}
 
 	// Override the initialize handler to add version negotiation
@@ -310,7 +315,13 @@ func (s *EnhancedMCPServer) GetServerMetrics() ServerMetrics {
 
 // GetHealthStatus returns the current health status of the server
 func (s *EnhancedMCPServer) GetHealthStatus() map[string]interface{} {
-	return s.monitoringSystem.GetHealthStatus()
+	healthStatus := s.monitoringSystem.GetHealthStatus()
+
+	// Include context gatherer health status
+	contextGathererHealth := s.contextGatherer.GetHealthStatus()
+	healthStatus["context_gatherer"] = contextGathererHealth
+
+	return healthStatus
 }
 
 // RecordRequest records a request for monitoring purposes
@@ -326,6 +337,26 @@ func (s *EnhancedMCPServer) RecordError() {
 // RecordRequestDuration records the duration of a request
 func (s *EnhancedMCPServer) RecordRequestDuration(duration time.Duration) {
 	s.monitoringSystem.UpdateRequestDuration(duration)
+}
+
+// GetContextGatherer returns the context gatherer
+func (s *EnhancedMCPServer) GetContextGatherer() *ContextGatherer {
+	return s.contextGatherer
+}
+
+// GatherContext gathers context for a resource with robust error handling
+func (s *EnhancedMCPServer) GatherContext(ctx context.Context, request *ContextRequest) (*ContextResponse, error) {
+	return s.contextGatherer.GatherContext(ctx, request)
+}
+
+// ParseMalformedContextRequest attempts to parse and repair malformed context requests
+func (s *EnhancedMCPServer) ParseMalformedContextRequest(ctx context.Context, data []byte) (*ContextRequest, error) {
+	return s.contextGatherer.ParseMalformedRequest(ctx, data)
+}
+
+// HandleMissingContextData provides fallback values for missing context data
+func (s *EnhancedMCPServer) HandleMissingContextData(ctx context.Context, resourceType string, field string) interface{} {
+	return s.contextGatherer.HandleMissingData(ctx, resourceType, field)
 }
 
 // Stop gracefully stops the enhanced MCP server and all its components
