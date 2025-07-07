@@ -1,6 +1,6 @@
 {
 	"meta": {
-		"generatedAt": "2025-07-07T14:27:06.635Z",
+		"generatedAt": "2025-07-07T20:08:08.527Z",
 		"tasksAnalyzed": 1,
 		"totalTasks": 12,
 		"analysisCount": 14,
@@ -58,14 +58,6 @@
 			"reasoning": "Context gathering must be resilient to various data inconsistencies and failures. Designing fallback and error handling mechanisms adds moderate complexity, suitable for breaking down into subtasks addressing different failure types and recovery methods."
 		},
 		{
-			"taskId": 10,
-			"taskTitle": "Comprehensive Concurrency Testing",
-			"complexityScore": 7,
-			"recommendedSubtasks": 4,
-			"expansionPrompt": "Design and execute concurrency tests focusing on race conditions, deadlocks, and resource contention for both stdio and HTTP transports.",
-			"reasoning": "Concurrency testing involves simulating complex scenarios that can expose subtle bugs. The need to cover multiple transport mechanisms and concurrency issues justifies a moderate complexity score and subdivision into targeted testing subtasks."
-		},
-		{
 			"taskId": 11,
 			"taskTitle": "Error Scenario Test Coverage",
 			"complexityScore": 6,
@@ -120,6 +112,14 @@
 			"recommendedSubtasks": 14,
 			"expansionPrompt": "Break down the implementation of security allowlisting integration into granular development, testing, and deployment activities. Include subtasks for requirements refinement, schema and data model design, wildcard pattern logic (including edge cases), integration with each supported tool, security validation, documentation, CI/CD and deployment planning, pilot and edge case testing, and final rollout. Consider adding subtasks for stakeholder review, user acceptance testing, and post-deployment monitoring.",
 			"reasoning": "This task involves mapping between disparate tool formats, supporting complex wildcard logic, ensuring robust security enforcement, and integrating with CI/CD and deployment processes. The presence of multiple dependencies, the need for comprehensive testing (including edge cases and security audits), and the requirement for detailed documentation and phased deployment all contribute to high complexity. The current 12 subtasks cover most major areas, but further granularity—such as explicit user acceptance testing and stakeholder review—would improve traceability and risk management. A complexity score of 8 reflects the multifaceted technical, security, and process challenges involved, consistent with high cyclomatic and cognitive complexity as described in standard metrics[1][3]."
+		},
+		{
+			"taskId": 10,
+			"taskTitle": "Develop Automated Setup and Discovery Tools",
+			"complexityScore": 7,
+			"recommendedSubtasks": 12,
+			"expansionPrompt": "Break down the development of automated setup and discovery tools into granular steps, including: designing the overall architecture, implementing one-click installation with deeplink support, developing robust auto-discovery mechanisms for container usage, building configuration validation utilities, ensuring cross-platform compatibility, integrating error handling and logging, writing comprehensive integration and unit tests, and preparing detailed user documentation. Consider dependencies between installation, discovery, validation, and testing components.",
+			"reasoning": "This task involves multiple interdependent components: one-click installation, auto-discovery, configuration validation, and integration testing. Each component requires careful design, scripting, and validation, increasing both cyclomatic and cognitive complexity[1][2][3]. The need for cross-platform support, robust error handling, and user documentation further adds to the intricacy. The current subtasks cover the basics, but additional subtasks are needed for architecture design, error handling, cross-platform support, and more comprehensive testing and documentation. A score of 7 reflects a moderately high complexity due to the breadth of functionality and integration required."
 		}
 	]
 }

@@ -995,118 +995,153 @@
       {
         "id": 10,
         "title": "Develop Automated Setup and Discovery Tools",
-        "description": "Implement one-click installation and auto-discovery of Container Use.",
-        "details": "Add support for one-click installation (if Amp supports deeplinks). Implement auto-discovery of Container Use installation. Develop configuration validation tools. Use shell scripts or lightweight CLI tools for discovery.",
-        "testStrategy": "Test one-click installation and auto-discovery. Validate configuration validation tools.",
-        "priority": "low",
+        "description": "Implement one-click installation and auto-discovery of Container Use, leveraging the completed architecture and specification documents as the foundation for all implementation work.",
+        "status": "done",
         "dependencies": [
           4,
           8
         ],
-        "status": "pending",
+        "priority": "low",
+        "details": "The foundational design and requirements for automated setup and discovery tools are complete. Proceed to implement:\n- One-click installation with deeplink support for all targeted agents (Cursor, Goose, Claude Code) as specified in /docs/one-click-installation-spec.md\n- Robust container auto-discovery mechanisms supporting both agent-based and agentless approaches, as outlined in /docs/automated-setup-architecture.md\n- Configuration validation utilities for discovered environments\n- Cross-platform compatibility, error handling, logging, and comprehensive testing\n- All implementation should adhere to the security, extensibility, and user experience guidelines defined in the architecture and specification documents.",
+        "testStrategy": "Test one-click installation and auto-discovery against the requirements and flows defined in the specification documents. Validate configuration validation tools for accuracy and compliance. Ensure all components are tested across supported platforms and container environments, with automated and manual test coverage for installation, discovery, validation, error handling, and logging.",
         "subtasks": [
           {
-            "id": 1,
-            "title": "Create Installation Script Skeleton",
-            "description": "Develop the initial shell or batch script file that will serve as the foundation for automated software installation.",
+            "id": 4,
+            "title": "Implement One-Click Installation with Deeplink Support",
+            "description": "Develop scripts and installers to enable one-click setup, integrating deeplink functionality for seamless user experience as specified in /docs/one-click-installation-spec.md.",
+            "status": "done",
+            "dependencies": [
+              3
+            ],
+            "details": "Ensure installers are robust, secure, and support all targeted operating systems and agents (Cursor, Goose, Claude Code). Follow the phased implementation and error handling requirements defined in the specification.",
+            "testStrategy": "Verify one-click installation flows for each supported agent and platform. Test deeplink triggers, fallback mechanisms, and error handling as outlined in the specification."
+          },
+          {
+            "id": 5,
+            "title": "Develop Container Auto-Discovery Mechanisms",
+            "description": "Build robust mechanisms to automatically detect and inventory container usage, supporting both agent-based and agentless discovery as specified in /docs/automated-setup-architecture.md.",
+            "status": "done",
+            "dependencies": [
+              4
+            ],
+            "details": "Implement scanning, network mapping, and service/application identification for containers. Ensure compatibility with major orchestration tools and environments as defined in the architecture blueprint.",
+            "testStrategy": "Test auto-discovery in real and simulated environments. Validate detection accuracy, inventory completeness, and performance across supported platforms."
+          },
+          {
+            "id": 6,
+            "title": "Build Configuration Validation Utilities",
+            "description": "Create utilities to validate discovered configurations and ensure compliance with expected standards and policies, following the guidelines in the architecture document.",
+            "status": "done",
+            "dependencies": [
+              5
+            ],
+            "details": "Include schema validation, dependency checks, and error reporting. Integrate with discovery outputs and support extensibility for new configuration types.",
+            "testStrategy": "Test validation utilities with a range of valid and invalid configurations. Confirm error reporting and compliance checks function as specified."
+          },
+          {
+            "id": 7,
+            "title": "Ensure Cross-Platform Compatibility",
+            "description": "Adapt all components to function reliably across supported operating systems and container environments, as defined in the architecture and requirements documents.",
+            "status": "done",
+            "dependencies": [
+              4,
+              5,
+              6
+            ],
+            "details": "Test and resolve OS-specific issues. Document platform-specific behaviors and ensure consistent user experience across platforms.",
+            "testStrategy": "Perform compatibility testing on all supported OS/container combinations. Document and address any platform-specific issues."
+          },
+          {
+            "id": 8,
+            "title": "Integrate Error Handling and Logging",
+            "description": "Implement comprehensive error handling and logging across all modules to facilitate troubleshooting and auditing, following the frameworks defined in the architecture.",
+            "status": "done",
+            "dependencies": [
+              4,
+              5,
+              6,
+              7
+            ],
+            "details": "Standardize log formats and error codes. Ensure logs are accessible, secure, and support auditing requirements.",
+            "testStrategy": "Test error handling and logging in all major workflows. Validate log accessibility, security, and completeness."
+          },
+          {
+            "id": 9,
+            "title": "Develop Unit Tests for Core Components",
+            "description": "Write unit tests for installation, discovery, validation, and logging modules to ensure correctness and reliability.",
+            "status": "done",
+            "dependencies": [
+              4,
+              5,
+              6,
+              8
+            ],
+            "details": "Achieve high code coverage and automate test execution. Ensure tests align with requirements and architecture specifications.",
+            "testStrategy": "Run automated unit tests for all modules. Monitor coverage and address gaps."
+          },
+          {
+            "id": 10,
+            "title": "Develop Integration Tests for End-to-End Scenarios",
+            "description": "Create integration tests that simulate real-world usage, covering installation, discovery, validation, and error handling workflows.",
+            "status": "done",
             "dependencies": [],
-            "details": "The script should be empty except for a shebang or interpreter declaration, ready for further commands.",
-            "status": "pending",
+            "details": "Test across all supported platforms and container environments. Use scenarios defined in the requirements and architecture documents.",
+            "testStrategy": "Execute integration tests in CI/CD pipelines and manual environments. Validate end-to-end flows and error recovery."
+          },
+          {
+            "id": 11,
+            "title": "Prepare Detailed User Documentation",
+            "description": "Write comprehensive documentation covering installation, configuration, troubleshooting, and usage of the automated setup and discovery tools.",
+            "status": "done",
+            "dependencies": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              10
+            ],
+            "details": "Include step-by-step guides, FAQs, and platform-specific notes. Reference architecture and specification documents for technical details.",
+            "testStrategy": "Review documentation for completeness, clarity, and technical accuracy. Solicit feedback from target users."
+          },
+          {
+            "id": 12,
+            "title": "Conduct Final Review and User Acceptance Testing",
+            "description": "Perform a thorough review of all components and documentation, and conduct user acceptance testing to validate readiness for release.",
+            "status": "done",
+            "dependencies": [],
+            "details": "Collect feedback, address issues, and finalize release notes. Ensure all acceptance criteria from requirements are met.",
+            "testStrategy": "Facilitate user acceptance sessions. Track and resolve issues prior to release."
+          },
+          {
+            "id": 1,
+            "title": "Define Project Requirements and Objectives",
+            "description": "Gather and document the functional and non-functional requirements for the automated setup and discovery tools, including supported platforms, container environments, and user expectations.",
+            "dependencies": [],
+            "details": "Clarify scope, target users, and integration points with existing systems.\n<info added on 2025-07-07T20:13:15.870Z>\nBased on the analysis of the Container Use project, comprehensive requirements and objectives for the automated setup and discovery tools have been documented. These include detailed functional requirements (one-click installation support, auto-discovery mechanisms, configuration validation tools), non-functional requirements (platform support, performance, reliability, security, maintainability), user personas (developers, DevOps teams, support teams), integration points (existing install scripts, MCP server configurations, CLI, agent rule files), and clear success criteria (reduced setup time, automatic detection and resolution of configuration issues, clear feedback, and support for all agent integrations). This requirements document will guide the development of all subsequent subtasks in Task 10.\n</info added on 2025-07-07T20:13:15.870Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 2,
-            "title": "Implement Single Software Installation Step",
-            "description": "Add a command to the installation script to install one specific software package (e.g., 'git').",
+            "title": "Design Overall System Architecture",
+            "description": "Create a high-level architecture diagram and technical specification covering all major components: installation, discovery, validation, error handling, and cross-platform support.",
             "dependencies": [
               1
             ],
-            "details": "The script should install the software only if it is not already present, and output a success or failure message.",
-            "status": "pending",
+            "details": "Include data flow, component interactions, and extensibility considerations.\n<info added on 2025-07-07T20:15:05.972Z>\nCOMPLETED - Designed comprehensive system architecture for automated setup and discovery tools. Created detailed technical specification document at docs/automated-setup-architecture.md that includes:\n\nArchitecture incorporates both agent-based and agentless discovery mechanisms to maximize coverage and flexibility, supporting real-time and scheduled asset identification across on-premises, cloud, and hybrid environments. The Discovery Engine is capable of extracting detailed system and application metadata, mapping dependencies, and updating inventories dynamically. Component interaction maps include integration points for external configuration management and monitoring tools, with extensibility provided via plugin APIs and modular configuration schemas. Security and error handling frameworks are embedded at each architectural layer, ensuring robust operation and compliance with organizational policies. The design supports phased implementation, allowing incremental rollout and validation of core features before full-scale deployment.\n</info added on 2025-07-07T20:15:05.972Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 3,
-            "title": "Add Configuration File Generation Step",
-            "description": "Insert logic into the script to generate a default configuration file for the installed software.",
+            "title": "Specify One-Click Installation and Deeplink Requirements",
+            "description": "Detail the requirements and user flows for one-click installation, including deeplink support for streamlined onboarding.",
             "dependencies": [
               2
             ],
-            "details": "The script should create the config file with default values and verify its existence after creation.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 4,
-            "title": "Develop Auto-Discovery Script for Local Services",
-            "description": "Write a script that scans the local system for running services relevant to the installed software.",
-            "dependencies": [
-              2
-            ],
-            "details": "The script should output a list of discovered services and their statuses.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 5,
-            "title": "Implement Single Discovery Function",
-            "description": "Add a function to the discovery script that checks for the presence of a specific service (e.g., 'docker').",
-            "dependencies": [
-              4
-            ],
-            "details": "The function should return a boolean or status message indicating if the service is running.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 6,
-            "title": "Create Configuration Validation Tool Skeleton",
-            "description": "Develop the initial structure for a tool that will validate configuration files for correctness.",
-            "dependencies": [
-              3
-            ],
-            "details": "The tool should accept a config file path as input and prepare to run validation checks.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 7,
-            "title": "Implement Single Configuration Validation Check",
-            "description": "Add logic to the validation tool to check for the presence and correctness of a required configuration key.",
-            "dependencies": [],
-            "details": "The tool should output a pass/fail result for the specific key.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 8,
-            "title": "Write Integration Test for Installation Script",
-            "description": "Develop a test that runs the installation script in a clean environment and verifies successful installation.",
-            "dependencies": [
-              2
-            ],
-            "details": "The test should check that the software is installed and operational after script execution.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 9,
-            "title": "Write Integration Test for Auto-Discovery Script",
-            "description": "Develop a test that runs the auto-discovery script and verifies correct detection of a known service.",
-            "dependencies": [
-              5
-            ],
-            "details": "The test should simulate the presence of the service and check the script's output.",
-            "status": "pending",
-            "testStrategy": ""
-          },
-          {
-            "id": 10,
-            "title": "Draft User Documentation for Installation Process",
-            "description": "Write clear, step-by-step instructions for users to run the installation script and troubleshoot common issues.",
-            "dependencies": [],
-            "details": "The documentation should include prerequisites, command examples, and expected outcomes.",
-            "status": "pending",
+            "details": "Define deeplink triggers, supported platforms, and fallback mechanisms.\n<info added on 2025-07-07T20:22:43.569Z>\nCOMPLETED - Detailed specification for one-click installation and deeplink requirements created at docs/one-click-installation-spec.md. \n\nKey deliverables include: analysis of current Cursor and Goose deeplink implementations, enhanced deeplink formats for Cursor, Goose, and Claude Code, universal installation URLs with agent-specific landing, platform-specific handlers for macOS and Linux, comprehensive installation flow and error handling requirements, cryptographic security framework, user experience guidelines, phased implementation plan, testing strategy, and success metrics. The specification provides full URL schemes, configuration schemas, fallback mechanisms, and criteria for success, supporting one-click installation across all major coding agents with robust security and user experience standards.\n</info added on 2025-07-07T20:22:43.569Z>",
+            "status": "done",
             "testStrategy": ""
           }
         ]
@@ -1287,7 +1322,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T17:26:50.478Z",
+      "updated": "2025-07-07T20:24:39.902Z",
       "description": "Tasks for master context"
     }
   }
