@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
+	"strings"
 	"time"
 
 	"dagger.io/dagger"
@@ -18,6 +20,184 @@ import (
 )
 
 type daggerClientKey struct{}
+
+// EdgeCaseConfig holds configuration for handling edge cases in tool invocation
+type EdgeCaseConfig struct {
+	// Default timeout for tool execution (30 seconds)
+	DefaultTimeout time.Duration
+	// Maximum memory usage per tool execution (100MB)
+	MaxMemoryMB int64
+	// Maximum input size (1MB)
+	MaxInputSizeBytes int64
+	// Enable panic recovery
+	EnablePanicRecovery bool
+	// Enable resource monitoring
+	EnableResourceMonitoring bool
+	// Enable input validation
+	EnableInputValidation bool
+}
+
+// DefaultEdgeCaseConfig returns the default configuration for edge case handling
+func DefaultEdgeCaseConfig() *EdgeCaseConfig {
+	return &EdgeCaseConfig{
+		DefaultTimeout:           30 * time.Second,
+		MaxMemoryMB:              100,
+		MaxInputSizeBytes:        1024 * 1024, // 1MB
+		EnablePanicRecovery:      true,
+		EnableResourceMonitoring: true,
+		EnableInputValidation:    true,
+	}
+}
+
+// Global edge case configuration
+var edgeCaseConfig = DefaultEdgeCaseConfig()
+
+// SetEdgeCaseConfig allows customization of edge case handling configuration
+func SetEdgeCaseConfig(config *EdgeCaseConfig) {
+	if config != nil {
+		edgeCaseConfig = config
+	}
+}
+
+// GetEdgeCaseConfig returns the current edge case configuration
+func GetEdgeCaseConfig() *EdgeCaseConfig {
+	return edgeCaseConfig
+}
+
+// validateToolRequest performs comprehensive input validation on tool requests
+func validateToolRequest(request mcp.CallToolRequest) error {
+	if !edgeCaseConfig.EnableInputValidation {
+		return nil
+	}
+
+	// Calculate total input size
+	totalSize := int64(0)
+	args := request.GetArguments()
+
+	for key, value := range args {
+		// Calculate key size
+		totalSize += int64(len(key))
+
+		// Calculate value size based on type
+		switch v := value.(type) {
+		case string:
+			totalSize += int64(len(v))
+		case []interface{}:
+			for _, item := range v {
+				if str, ok := item.(string); ok {
+					totalSize += int64(len(str))
+				}
+			}
+		case map[string]interface{}:
+			jsonBytes, _ := json.Marshal(v)
+			totalSize += int64(len(jsonBytes))
+		default:
+			jsonBytes, _ := json.Marshal(v)
+			totalSize += int64(len(jsonBytes))
+		}
+	}
+
+	if totalSize > edgeCaseConfig.MaxInputSizeBytes {
+		return fmt.Errorf("input size (%d bytes) exceeds maximum allowed size (%d bytes)",
+			totalSize, edgeCaseConfig.MaxInputSizeBytes)
+	}
+
+	// Validate for potentially malicious content
+	for key, value := range args {
+		if err := validateArgumentSafety(key, value); err != nil {
+			return fmt.Errorf("unsafe argument %s: %w", key, err)
+		}
+	}
+
+	return nil
+}
+
+// validateArgumentSafety checks for potentially dangerous content in arguments
+func validateArgumentSafety(key string, value interface{}) error {
+	strValue := fmt.Sprintf("%v", value)
+
+	// Check for common injection patterns
+	dangerousPatterns := []string{
+		"../",          // Path traversal
+		"rm -rf",       // Dangerous commands
+		"sudo",         // Privilege escalation
+		"curl", "wget", // Network access
+		"eval", "exec", // Code execution
+		"$(", // Command substitution
+		"`",  // Command substitution
+		";",  // Command chaining (in commands only)
+		"&&", // Command chaining
+		"||", // Command chaining
+		"|",  // Piping (context dependent)
+	}
+
+	lowerValue := strings.ToLower(strValue)
+	for _, pattern := range dangerousPatterns {
+		if strings.Contains(lowerValue, pattern) {
+			// Allow some patterns in specific contexts
+			if key == "command" && (pattern == ";" || pattern == "&&" || pattern == "||" || pattern == "|") {
+				continue // These are legitimate in commands
+			}
+			return fmt.Errorf("potentially unsafe content detected: %s", pattern)
+		}
+	}
+
+	return nil
+}
+
+// monitorResourceUsage tracks memory and CPU usage during tool execution
+func monitorResourceUsage(ctx context.Context, toolName string) (func(), error) {
+	if !edgeCaseConfig.EnableResourceMonitoring {
+		return func() {}, nil
+	}
+
+	// Get initial memory stats
+	var initialMemStats runtime.MemStats
+	runtime.GC() // Force garbage collection for accurate measurement
+	runtime.ReadMemStats(&initialMemStats)
+
+	startTime := time.Now()
+	done := make(chan struct{})
+
+	// Start monitoring in background
+	go func() {
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			case <-ticker.C:
+				var memStats runtime.MemStats
+				runtime.ReadMemStats(&memStats)
+
+				// Check memory usage
+				currentMemMB := int64(memStats.Alloc) / (1024 * 1024)
+				if currentMemMB > edgeCaseConfig.MaxMemoryMB {
+					// Log warning but don't kill the process immediately
+					logger := GetStructuredLogger()
+					logger.LogError(ctx, "resource_exhaustion",
+						fmt.Errorf("memory usage (%d MB) exceeds limit (%d MB)",
+							currentMemMB, edgeCaseConfig.MaxMemoryMB),
+						map[string]interface{}{
+							"tool_name":    toolName,
+							"memory_mb":    currentMemMB,
+							"memory_limit": edgeCaseConfig.MaxMemoryMB,
+							"duration":     time.Since(startTime),
+						})
+				}
+			}
+		}
+	}()
+
+	// Return cleanup function
+	return func() {
+		close(done)
+	}, nil
+}
 
 func openRepository(ctx context.Context, request mcp.CallToolRequest) (*repository.Repository, error) {
 	source, err := request.RequireString("environment_source")
@@ -110,17 +290,102 @@ func wrapTool(tool *Tool) *Tool {
 			startTime := time.Now()
 			logger.LogToolInvocation(ctx, tool.Definition.Name, request, startTime)
 
-			// Execute the tool
-			result, err := tool.Handler(ctx, request)
+			// EDGE CASE HANDLING START
+
+			// 1. Input validation
+			if err := validateToolRequest(request); err != nil {
+				logger.LogError(ctx, "input_validation", err, map[string]interface{}{
+					"tool_name": tool.Definition.Name,
+				})
+				return mcp.NewToolResultErrorFromErr("input validation failed", err), nil
+			}
+
+			// 2. Setup timeout context
+			timeoutCtx, cancel := context.WithTimeout(ctx, edgeCaseConfig.DefaultTimeout)
+			defer cancel()
+
+			// 3. Setup resource monitoring
+			stopMonitoring, err := monitorResourceUsage(timeoutCtx, tool.Definition.Name)
+			if err != nil {
+				logger.LogError(ctx, "resource_monitoring_setup", err, map[string]interface{}{
+					"tool_name": tool.Definition.Name,
+				})
+			} else {
+				defer stopMonitoring()
+			}
+
+			// 4. Setup panic recovery
+			var result *mcp.CallToolResult
+			var execErr error
+			var panicErr error
+
+			func() {
+				if edgeCaseConfig.EnablePanicRecovery {
+					defer func() {
+						if r := recover(); r != nil {
+							panicErr = fmt.Errorf("tool execution panicked: %v", r)
+
+							// Log panic with stack trace
+							stackBuf := make([]byte, 4096)
+							stackLen := runtime.Stack(stackBuf, false)
+							stackTrace := string(stackBuf[:stackLen])
+
+							logger.LogError(timeoutCtx, "tool_panic", panicErr, map[string]interface{}{
+								"tool_name":   tool.Definition.Name,
+								"stack_trace": stackTrace,
+								"panic_value": r,
+							})
+						}
+					}()
+				}
+
+				// Execute the tool with timeout context
+				result, execErr = tool.Handler(timeoutCtx, request)
+			}()
+
+			// 5. Handle results and errors
+			var finalErr error
+			var finalResult *mcp.CallToolResult
+
+			if panicErr != nil {
+				finalErr = nil // Don't return panic as error, return as tool result
+				finalResult = mcp.NewToolResultErrorFromErr("tool execution failed due to internal error", panicErr)
+			} else if execErr != nil {
+				finalErr = execErr
+				finalResult = result
+			} else if timeoutCtx.Err() == context.DeadlineExceeded {
+				timeoutErr := fmt.Errorf("tool execution timed out after %v", edgeCaseConfig.DefaultTimeout)
+				logger.LogError(ctx, "tool_timeout", timeoutErr, map[string]interface{}{
+					"tool_name": tool.Definition.Name,
+					"timeout":   edgeCaseConfig.DefaultTimeout,
+				})
+				finalErr = nil // Don't return timeout as error, return as tool result
+				finalResult = mcp.NewToolResultErrorFromErr("tool execution timed out", timeoutErr)
+			} else {
+				finalErr = execErr
+				finalResult = result
+			}
+
+			// EDGE CASE HANDLING END
 
 			// Calculate duration
 			duration := time.Since(startTime)
 
 			// Log tool completion
-			success := err == nil && (result == nil || !result.IsError)
-			logger.LogToolCompletion(ctx, tool.Definition.Name, success, duration, result, err)
+			success := finalErr == nil && (finalResult == nil || !finalResult.IsError)
+			logger.LogToolCompletion(ctx, tool.Definition.Name, success, duration, finalResult, finalErr)
 
-			return result, err
+			// Log edge case metrics
+			if panicErr != nil || timeoutCtx.Err() == context.DeadlineExceeded {
+				logger.LogSystemEvent(ctx, "edge_case_handled", map[string]interface{}{
+					"tool_name":      tool.Definition.Name,
+					"had_panic":      panicErr != nil,
+					"had_timeout":    timeoutCtx.Err() == context.DeadlineExceeded,
+					"execution_time": duration,
+				})
+			}
+
+			return finalResult, finalErr
 		},
 	}
 }
