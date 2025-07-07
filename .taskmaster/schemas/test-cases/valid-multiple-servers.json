@@ -1,0 +1,16 @@
+{
+  "version": "1.0.0",
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio"],
+      "allowlist": ["environment_*"]
+    },
+    "custom-server": {
+      "command": "custom-mcp",
+      "args": ["--port", "8080"],
+      "timeout": 60,
+      "allowlist": ["*"]
+    }
+  }
+}

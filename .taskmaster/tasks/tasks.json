@@ -183,88 +183,106 @@
         "dependencies": [
           1
         ],
-        "status": "pending",
+        "status": "done",
         "subtasks": [
           {
             "id": 1,
-            "title": "Define Schema File Structure",
-            "description": "Create a new file to contain the JSON schema definition, ensuring it is named and located according to project conventions.",
+            "title": "Research JSON Schema Best Practices",
+            "description": "Investigate current best practices for designing robust and maintainable JSON Schemas, including recommended structure, constraints, and versioning strategies.",
             "dependencies": [],
-            "details": "The file should be empty or contain only a basic JSON object structure, ready for schema content.",
-            "status": "pending",
+            "details": "Review official documentation, community guides, and recent articles to gather insights on schema design, validation, and tooling.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 2,
-            "title": "Specify Top-Level Schema Object",
-            "description": "Define the top-level JSON object in the schema file, including the schema version and root type.",
+            "title": "Define Schema Requirements",
+            "description": "Gather and document the specific requirements and data structures that the JSON Schema must represent.",
             "dependencies": [
               1
             ],
-            "details": "Add keys such as '$schema' and 'type' at the root of the schema file.",
-            "status": "pending",
+            "details": "Work with stakeholders or review project documentation to identify all fields, types, constraints, and relationships needed in the schema.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 3,
-            "title": "Define Schema Properties",
-            "description": "List all properties expected in the data, specifying their names and types within the 'properties' object.",
+            "title": "Draft Initial JSON Schema",
+            "description": "Create the first version of the JSON Schema based on the defined requirements and best practices.",
             "dependencies": [
               2
             ],
-            "details": "Each property should have a 'type' field (e.g., string, number, object) and be placed under the 'properties' key.",
-            "status": "pending",
+            "details": "Use a text editor or schema design tool to write the schema, ensuring proper use of types, properties, required fields, and constraints.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 4,
-            "title": "Add Required Fields",
-            "description": "Specify which properties are required by adding a 'required' array to the schema.",
+            "title": "Validate Schema Syntax and Structure",
+            "description": "Check the drafted schema for syntax errors and structural correctness using online validators or schema validation tools.",
             "dependencies": [
               3
             ],
-            "details": "List all property names that must be present in valid data under the 'required' key.",
-            "status": "pending",
+            "details": "Run the schema through a validator to ensure it adheres to the correct JSON Schema specification and is free of errors.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 5,
-            "title": "Implement Validation Rules for Properties",
-            "description": "Add validation constraints for each property, such as value ranges, string patterns, or nested object schemas.",
+            "title": "Write and Execute Schema Test Cases",
+            "description": "Develop test cases with sample JSON data to verify that the schema correctly validates both valid and invalid data scenarios.",
             "dependencies": [
               4
             ],
-            "details": "Use keywords like 'minimum', 'maximum', 'pattern', or nested 'properties' for objects as appropriate.",
-            "status": "pending",
+            "details": "Create a suite of test JSON documents and use a validation library to check compliance with the schema, covering edge cases and constraints.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 6,
-            "title": "Create Example Configuration File",
-            "description": "Write a separate JSON file containing a sample data object that conforms to the schema.",
+            "title": "Peer Review of Schema",
+            "description": "Conduct a peer review of the schema and test cases to ensure accuracy, completeness, and adherence to best practices.",
             "dependencies": [
               5
             ],
-            "details": "The example should include all required fields and valid values for each property.",
-            "status": "pending",
+            "details": "Share the schema with team members or stakeholders for feedback and suggestions for improvement.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 7,
-            "title": "Write Schema Validation Function",
-            "description": "Implement a function in code that loads the schema and validates a given data object against it.",
+            "title": "Integrate Schema Validation into CI/CD Pipeline",
+            "description": "Automate schema validation by incorporating it into the project's continuous integration and deployment workflow.",
             "dependencies": [],
-            "details": "The function should return success or detailed error information based on validation outcome.",
-            "status": "pending",
+            "details": "Configure the CI/CD system to run schema validation and test cases on every commit or pull request to catch issues early.",
+            "status": "done",
             "testStrategy": ""
           },
           {
             "id": 8,
-            "title": "Test Schema Validation with Example Data",
-            "description": "Run the validation function using the example configuration file and verify that it passes without errors.",
+            "title": "Document Schema Usage and Guidelines",
+            "description": "Create comprehensive documentation explaining the schema structure, usage examples, and validation process.",
             "dependencies": [],
-            "details": "If validation fails, update the schema or example data as needed until the test passes.",
-            "status": "pending",
+            "details": "Write clear instructions for developers and users on how to use the schema, including sample data and troubleshooting tips.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Implement Schema Versioning Strategy",
+            "description": "Establish and document a versioning approach for the schema to manage changes and maintain backward compatibility.",
+            "dependencies": [],
+            "details": "Decide on semantic versioning or another strategy, and update schema files and documentation to reflect version information.",
+            "status": "done",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Update Schema Based on Feedback and Evolving Requirements",
+            "description": "Iteratively refine the schema in response to user feedback, new requirements, or validation results.",
+            "dependencies": [],
+            "details": "Collect feedback from users and stakeholders, make necessary schema adjustments, and repeat validation and documentation steps as needed.",
+            "status": "done",
             "testStrategy": ""
           }
         ]
@@ -1215,7 +1233,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T06:35:44.833Z",
+      "updated": "2025-07-07T06:48:12.784Z",
       "description": "Tasks for master context"
     }
   }

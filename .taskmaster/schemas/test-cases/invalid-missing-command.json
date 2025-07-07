@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "container-use": {
+      "args": ["stdio"],
+      "allowlist": ["environment_create"]
+    }
+  }
+}

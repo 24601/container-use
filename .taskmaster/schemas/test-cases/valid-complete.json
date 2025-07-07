@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio", "--debug"],
+      "env": {
+        "DAGGER_CLOUD_TOKEN": "${DAGGER_CLOUD_TOKEN}",
+        "CONTAINER_USE_DEBUG": "true"
+      },
+      "timeout": 120,
+      "allowlist": ["environment_*", "custom_tool"],
+      "disabled": false,
+      "trust": true,
+      "autoApprove": ["environment_file_read", "environment_create"],
+      "working_directory": "/path/to/project",
+      "start_on_launch": true
+    }
+  }
+}
