@@ -406,7 +406,7 @@ func (al *AuditLogger) calculateChangedRights(previous, new []string) map[string
 	return changes
 }
 
-// logAuditEvent logs an audit event using structured logging
+// logAuditEvent logs an audit event using structured logging and secure storage
 func (al *AuditLogger) logAuditEvent(ctx context.Context, event interface{}) {
 	// Convert event to JSON for structured logging
 	eventJSON, err := json.Marshal(event)
@@ -426,6 +426,17 @@ func (al *AuditLogger) logAuditEvent(ctx context.Context, event interface{}) {
 			"error":     "failed_to_unmarshal_audit_event",
 		})
 		return
+	}
+
+	// Store in secure audit storage if available
+	if secureStorage := GetSecureAuditStorage(); secureStorage != nil {
+		if err := secureStorage.StoreAuditEvent(ctx, event); err != nil {
+			al.structuredLogger.LogError(ctx, "secure_audit_storage", err, map[string]interface{}{
+				"component": "secure_audit_storage",
+				"error":     "failed_to_store_secure_audit_event",
+			})
+			// Continue with regular logging even if secure storage fails
+		}
 	}
 
 	// Log the audit event with appropriate level based on severity

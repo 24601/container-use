@@ -241,6 +241,17 @@ func RunStdioServer(ctx context.Context, dag *dagger.Client) error {
 	InitializeStructuredLogging("Container Use MCP Server", "1.0.0")
 	logger := GetStructuredLogger()
 
+	// Initialize audit logging for enterprise compliance
+	InitializeAuditLogging("Container Use MCP Server", "1.0.0", "production")
+
+	// Initialize secure audit storage for encrypted log storage
+	if err := IntegrateSecureAuditStorage(); err != nil {
+		logger.LogError(ctx, "secure_audit_storage_init", err, map[string]interface{}{
+			"component": "secure_audit_storage",
+		})
+		return fmt.Errorf("failed to initialize secure audit storage: %w", err)
+	}
+
 	// Create request context
 	ctx = CreateRequestContext(ctx)
 

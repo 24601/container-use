@@ -775,7 +775,7 @@
               6
             ],
             "details": "Ensure only authorized personnel can access logs and that logs are encrypted at rest.",
-            "status": "pending",
+            "status": "in-progress",
             "testStrategy": ""
           },
           {
@@ -1287,7 +1287,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T17:23:25.718Z",
+      "updated": "2025-07-07T17:26:50.478Z",
       "description": "Tasks for master context"
     }
   }
