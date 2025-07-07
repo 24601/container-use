@@ -6,22 +6,24 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
 // EnhancedMCPServer wraps the standard MCP server with additional functionality
-// including protocol version negotiation, authentication, enhanced error handling, and structured logging
+// including protocol version negotiation, authentication, enhanced error handling, structured logging, and monitoring
 type EnhancedMCPServer struct {
 	*server.MCPServer
 	negotiatedVersion string
 	supportedVersions []string
 	authManager       *AuthManager
 	structuredLogger  *StructuredLogger
+	monitoringSystem  *MonitoringSystem
 }
 
-// NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation and authentication capabilities
+// NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation, authentication capabilities, and monitoring
 func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...server.ServerOption) (*EnhancedMCPServer, error) {
 	baseServer := server.NewMCPServer(name, version, opts...)
 
@@ -42,12 +44,16 @@ func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...
 		return nil, fmt.Errorf("failed to initialize authentication manager: %w", err)
 	}
 
+	// Initialize monitoring system
+	monitoringSystem := NewMonitoringSystem(GetDefaultMonitoringConfig(), structuredLogger)
+
 	enhanced := &EnhancedMCPServer{
 		MCPServer:         baseServer,
 		negotiatedVersion: GetLatestSupportedVersion(),
 		supportedVersions: SupportedProtocolVersions,
 		authManager:       authManager,
 		structuredLogger:  structuredLogger,
+		monitoringSystem:  monitoringSystem,
 	}
 
 	// Override the initialize handler to add version negotiation
@@ -290,4 +296,46 @@ func (s *EnhancedMCPServer) ValidateAuthenticationForEnvironment(environment str
 	}
 
 	return nil
+}
+
+// GetMonitoringSystem returns the monitoring system
+func (s *EnhancedMCPServer) GetMonitoringSystem() *MonitoringSystem {
+	return s.monitoringSystem
+}
+
+// GetServerMetrics returns current server metrics
+func (s *EnhancedMCPServer) GetServerMetrics() ServerMetrics {
+	return s.monitoringSystem.GetCurrentMetrics()
+}
+
+// GetHealthStatus returns the current health status of the server
+func (s *EnhancedMCPServer) GetHealthStatus() map[string]interface{} {
+	return s.monitoringSystem.GetHealthStatus()
+}
+
+// RecordRequest records a request for monitoring purposes
+func (s *EnhancedMCPServer) RecordRequest() {
+	s.monitoringSystem.IncrementRequestCount()
+}
+
+// RecordError records an error for monitoring purposes
+func (s *EnhancedMCPServer) RecordError() {
+	s.monitoringSystem.IncrementErrorCount()
+}
+
+// RecordRequestDuration records the duration of a request
+func (s *EnhancedMCPServer) RecordRequestDuration(duration time.Duration) {
+	s.monitoringSystem.UpdateRequestDuration(duration)
+}
+
+// Stop gracefully stops the enhanced MCP server and all its components
+func (s *EnhancedMCPServer) Stop() {
+	if s.monitoringSystem != nil {
+		s.monitoringSystem.Stop()
+	}
+
+	s.structuredLogger.LogSystemEvent(context.Background(), "server_shutdown", map[string]interface{}{
+		"server_name":    "enhanced_mcp_server",
+		"uptime_seconds": s.monitoringSystem.GetCurrentMetrics().Uptime.Seconds(),
+	})
 }
