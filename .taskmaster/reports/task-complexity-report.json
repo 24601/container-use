@@ -1,6 +1,6 @@
 {
 	"meta": {
-		"generatedAt": "2025-07-07T06:42:42.158Z",
+		"generatedAt": "2025-07-07T06:52:01.783Z",
 		"tasksAnalyzed": 1,
 		"totalTasks": 12,
 		"analysisCount": 14,
@@ -16,14 +16,6 @@
 			"recommendedSubtasks": 5,
 			"expansionPrompt": "Break down the repository setup into subtasks such as: create directory structure, initialize version control, add documentation files, configure CI/CD pipeline, and verify initial setup with a test commit.",
 			"reasoning": "This task is foundational but follows standard procedures with low algorithmic or architectural complexity. However, it involves multiple steps (repo structure, CI/CD, docs) that benefit from explicit subtasks for clarity and parallelization."
-		},
-		{
-			"taskId": 4,
-			"taskTitle": "Integrate Configuration Management with Amp UI",
-			"complexityScore": 7,
-			"recommendedSubtasks": 10,
-			"expansionPrompt": "Expand into UI component development, backend integration, storage schema design, persistence logic, automated testing, and user documentation.",
-			"reasoning": "UI-backend integration with persistence and access control is complex, involving both frontend and backend work, data modeling, and testing. The subtasks reflect the necessary breakdown for a robust implementation."
 		},
 		{
 			"taskId": 5,
@@ -120,6 +112,14 @@
 			"recommendedSubtasks": 10,
 			"expansionPrompt": "Break down the schema design and implementation into more granular steps, such as: researching JSON Schema best practices, drafting initial schema, peer review of schema, integrating schema validation into CI/CD, documenting schema usage, handling schema versioning, and updating schema based on feedback.",
 			"reasoning": "The task involves both designing a robust JSON Schema for a complex configuration and implementing validation logic, which requires a solid understanding of schema standards, nested structures, and integration with code. While the current subtasks cover the main workflow, additional steps like research, documentation, peer review, and CI/CD integration are important for quality and maintainability. The complexity is moderate due to the need for precision, validation, and adherence to best practices, but it does not involve highly advanced algorithms or novel architectures.[1][3][5]"
+		},
+		{
+			"taskId": 4,
+			"taskTitle": "Integrate Configuration Management with Amp UI",
+			"complexityScore": 8,
+			"recommendedSubtasks": 12,
+			"expansionPrompt": "Decompose the integration of configuration management with Amp UI into granular subtasks covering: UI/UX design, configuration schema definition, backend API development, frontend-backend data flow, error handling, validation, accessibility, security, automated and manual testing, documentation, and user feedback incorporation. Ensure each subtask is actionable and has clear acceptance criteria.",
+			"reasoning": "This task involves full-stack integration, requiring coordination between UI and backend, support for both global and repository-level settings, and persistent, structured configuration storage. The presence of multiple dependencies and the need for robust testing, documentation, and user validation further increase complexity. While the current breakdown is comprehensive, additional subtasks are recommended for error handling, validation, accessibility, and security to ensure production readiness. The complexity score reflects the multifaceted nature and integration challenges, aligning with established software complexity metrics that consider control flow, maintainability, and coupling between components[1][3][5]."
 		}
 	]
 }
