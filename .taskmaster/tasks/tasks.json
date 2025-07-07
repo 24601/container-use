@@ -41,7 +41,7 @@
               1
             ],
             "details": "Follow MCP protocol recommendations for authentication. Ensure dynamic client registration and certificate validation where applicable.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1215,7 +1215,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T04:31:25.759Z",
+      "updated": "2025-07-07T04:38:42.262Z",
       "description": "Tasks for master context"
     }
   }

@@ -2,35 +2,45 @@ package mcpserver
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"log/slog"
+	"net/http"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
 
 // EnhancedMCPServer wraps the standard MCP server with additional functionality
-// including protocol version negotiation and enhanced error handling
+// including protocol version negotiation, authentication, and enhanced error handling
 type EnhancedMCPServer struct {
 	*server.MCPServer
 	negotiatedVersion string
 	supportedVersions []string
+	authManager       *AuthManager
 }
 
-// NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation capabilities
-func NewEnhancedMCPServer(name, version string, opts ...server.ServerOption) *EnhancedMCPServer {
+// NewEnhancedMCPServer creates a new enhanced MCP server with version negotiation and authentication capabilities
+func NewEnhancedMCPServer(name, version string, authConfig *AuthConfig, opts ...server.ServerOption) (*EnhancedMCPServer, error) {
 	baseServer := server.NewMCPServer(name, version, opts...)
+
+	// Initialize authentication manager
+	authManager, err := NewAuthManager(authConfig)
+	if err != nil {
+		return nil, fmt.Errorf("failed to initialize authentication manager: %w", err)
+	}
 
 	enhanced := &EnhancedMCPServer{
 		MCPServer:         baseServer,
 		negotiatedVersion: GetLatestSupportedVersion(),
 		supportedVersions: SupportedProtocolVersions,
+		authManager:       authManager,
 	}
 
 	// Override the initialize handler to add version negotiation
 	enhanced.registerInitializeHandler()
 
-	return enhanced
+	return enhanced, nil
 }
 
 // registerInitializeHandler sets up a custom initialization handler with version negotiation
@@ -208,4 +218,53 @@ func (s *EnhancedMCPServer) LogVersionInfo() {
 		"features", versionInfo.Features,
 		"transports", versionInfo.Transport,
 		"deprecated", versionInfo.Deprecated)
+}
+
+// AuthenticateRequest authenticates an incoming HTTP request
+func (s *EnhancedMCPServer) AuthenticateRequest(ctx context.Context, req *http.Request) *AuthContext {
+	return s.authManager.AuthenticateRequest(ctx, req)
+}
+
+// GetAuthManager returns the authentication manager
+func (s *EnhancedMCPServer) GetAuthManager() *AuthManager {
+	return s.authManager
+}
+
+// GetTLSConfig returns TLS configuration for mutual TLS authentication
+func (s *EnhancedMCPServer) GetTLSConfig() (*tls.Config, error) {
+	return s.authManager.GetTLSConfig()
+}
+
+// AuthorizeRequest checks if an authenticated request is authorized for a specific operation
+func (s *EnhancedMCPServer) AuthorizeRequest(authCtx *AuthContext, operation string, resource string) bool {
+	if !authCtx.Authenticated {
+		slog.Warn("Authorization denied: request not authenticated", "operation", operation, "resource", resource)
+		return false
+	}
+
+	// Basic authorization logic - in a production system, you would implement
+	// more sophisticated role-based access control (RBAC) or attribute-based access control (ABAC)
+	slog.Info("Authorization granted",
+		"principal", authCtx.Principal,
+		"method", authCtx.Method,
+		"operation", operation,
+		"resource", resource)
+
+	return true
+}
+
+// ValidateAuthenticationForEnvironment ensures authentication is appropriate for the deployment environment
+func (s *EnhancedMCPServer) ValidateAuthenticationForEnvironment(environment string) error {
+	if s.authManager.config.Type == "none" && environment == "production" {
+		return fmt.Errorf("authentication is required in production environment")
+	}
+
+	if s.authManager.config.Type == "api_key" && environment == "production" {
+		// Ensure API keys are loaded from environment variables in production
+		if s.authManager.config.APIKey.EnvVar == "" {
+			slog.Warn("API keys should be loaded from environment variables in production")
+		}
+	}
+
+	return nil
 }

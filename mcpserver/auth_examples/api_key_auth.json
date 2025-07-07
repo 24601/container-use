@@ -1,0 +1,12 @@
+{
+  "type": "api_key",
+  "environment": "development",
+  "api_key": {
+    "header": "X-API-Key",
+    "keys": [
+      "dev-key-123456789abcdef",
+      "dev-key-987654321fedcba"
+    ],
+    "env_var": "MCP_API_KEYS"
+  }
+}

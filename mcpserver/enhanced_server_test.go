@@ -9,7 +9,11 @@ import (
 )
 
 func TestNewEnhancedMCPServer(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	if srv == nil {
 		t.Fatal("Expected server to be created, got nil")
@@ -30,7 +34,11 @@ func TestNewEnhancedMCPServer(t *testing.T) {
 
 func TestNewEnhancedMCPServerWithOptions(t *testing.T) {
 	instructions := "Test instructions"
-	srv := NewEnhancedMCPServer("test-server", "1.0.0", server.WithInstructions(instructions))
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil, server.WithInstructions(instructions))
+
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	if srv == nil {
 		t.Fatal("Expected server to be created, got nil")
@@ -43,7 +51,10 @@ func TestNewEnhancedMCPServerWithOptions(t *testing.T) {
 }
 
 func TestHandleInitializeWithVersionNegotiation(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 	ctx := context.Background()
 
 	tests := []struct {
@@ -131,7 +142,10 @@ func TestHandleInitializeWithVersionNegotiation(t *testing.T) {
 }
 
 func TestBuildCapabilitiesForVersion(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	tests := []struct {
 		name            string
@@ -195,7 +209,10 @@ func TestBuildCapabilitiesForVersion(t *testing.T) {
 }
 
 func TestGetInstructionsForVersion(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	versionInfo, err := GetVersionInfo("2024-11-05")
 	if err != nil {
@@ -219,7 +236,10 @@ func TestGetInstructionsForVersion(t *testing.T) {
 }
 
 func TestIsFeatureSupported(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 	srv.negotiatedVersion = "2024-11-05"
 
 	tests := []struct {
@@ -260,7 +280,10 @@ func TestIsFeatureSupported(t *testing.T) {
 }
 
 func TestGetNegotiatedVersion(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	// Should start with latest supported version
 	version := srv.GetNegotiatedVersion()
@@ -277,7 +300,10 @@ func TestGetNegotiatedVersion(t *testing.T) {
 }
 
 func TestGetSupportedVersions(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	versions := srv.GetSupportedVersions()
 	if len(versions) != len(SupportedProtocolVersions) {
@@ -292,7 +318,10 @@ func TestGetSupportedVersions(t *testing.T) {
 }
 
 func TestLogVersionInfo(t *testing.T) {
-	srv := NewEnhancedMCPServer("test-server", "1.0.0")
+	srv, err := NewEnhancedMCPServer("test-server", "1.0.0", nil)
+	if err != nil {
+		t.Fatalf("Failed to create server: %v", err)
+	}
 
 	// This test mainly ensures the function doesn't panic
 	// Actual log output would need integration testing

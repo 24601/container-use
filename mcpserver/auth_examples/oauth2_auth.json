@@ -1,0 +1,13 @@
+{
+  "type": "oauth2",
+  "environment": "production",
+  "oauth2": {
+    "client_id": "your-oauth2-client-id",
+    "client_secret": "your-oauth2-client-secret",
+    "auth_url": "https://auth.example.com/oauth2/authorize",
+    "token_url": "https://auth.example.com/oauth2/token",
+    "redirect_url": "https://your-app.example.com/callback",
+    "scopes": ["read:tools", "write:environments"],
+    "issuer": "https://auth.example.com"
+  }
+}

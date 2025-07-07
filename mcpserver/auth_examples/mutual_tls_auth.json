@@ -1,0 +1,15 @@
+{
+  "type": "mutual_tls",
+  "environment": "production",
+  "mutual_tls": {
+    "ca_cert_path": "/etc/ssl/certs/ca-cert.pem",
+    "server_cert_path": "/etc/ssl/certs/server-cert.pem",
+    "server_key_path": "/etc/ssl/private/server-key.pem",
+    "client_cert_required": true,
+    "allowed_cns": [
+      "client1.example.com",
+      "client2.example.com",
+      "amp-client.internal"
+    ]
+  }
+}
