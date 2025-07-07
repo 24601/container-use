@@ -1,6 +1,6 @@
 {
 	"meta": {
-		"generatedAt": "2025-07-07T06:52:01.783Z",
+		"generatedAt": "2025-07-07T14:27:06.635Z",
 		"tasksAnalyzed": 1,
 		"totalTasks": 12,
 		"analysisCount": 14,
@@ -24,14 +24,6 @@
 			"recommendedSubtasks": 8,
 			"expansionPrompt": "Expand into analysis of existing rules, security model definition, rule file section creation, security integration, unit and integration testing, and feedback gathering.",
 			"reasoning": "Rule development requires understanding existing patterns, security integration, and thorough testing. The subtasks ensure each aspect is addressed methodically."
-		},
-		{
-			"taskId": 6,
-			"taskTitle": "Implement Security Allowlisting Integration",
-			"complexityScore": 7,
-			"recommendedSubtasks": 10,
-			"expansionPrompt": "Expand into tool inventory, allowlist schema definition, mapping logic, wildcard parsing and matching, configuration storage, enforcement logic, test case development, and documentation.",
-			"reasoning": "Security allowlisting with wildcard support and enforcement is moderately complex, requiring careful design, robust implementation, and comprehensive testing. The subtasks provide a clear path for implementation."
 		},
 		{
 			"taskId": 7,
@@ -120,6 +112,14 @@
 			"recommendedSubtasks": 12,
 			"expansionPrompt": "Decompose the integration of configuration management with Amp UI into granular subtasks covering: UI/UX design, configuration schema definition, backend API development, frontend-backend data flow, error handling, validation, accessibility, security, automated and manual testing, documentation, and user feedback incorporation. Ensure each subtask is actionable and has clear acceptance criteria.",
 			"reasoning": "This task involves full-stack integration, requiring coordination between UI and backend, support for both global and repository-level settings, and persistent, structured configuration storage. The presence of multiple dependencies and the need for robust testing, documentation, and user validation further increase complexity. While the current breakdown is comprehensive, additional subtasks are recommended for error handling, validation, accessibility, and security to ensure production readiness. The complexity score reflects the multifaceted nature and integration challenges, aligning with established software complexity metrics that consider control flow, maintainability, and coupling between components[1][3][5]."
+		},
+		{
+			"taskId": 6,
+			"taskTitle": "Implement Security Allowlisting Integration",
+			"complexityScore": 8,
+			"recommendedSubtasks": 14,
+			"expansionPrompt": "Break down the implementation of security allowlisting integration into granular development, testing, and deployment activities. Include subtasks for requirements refinement, schema and data model design, wildcard pattern logic (including edge cases), integration with each supported tool, security validation, documentation, CI/CD and deployment planning, pilot and edge case testing, and final rollout. Consider adding subtasks for stakeholder review, user acceptance testing, and post-deployment monitoring.",
+			"reasoning": "This task involves mapping between disparate tool formats, supporting complex wildcard logic, ensuring robust security enforcement, and integrating with CI/CD and deployment processes. The presence of multiple dependencies, the need for comprehensive testing (including edge cases and security audits), and the requirement for detailed documentation and phased deployment all contribute to high complexity. The current 12 subtasks cover most major areas, but further granularity—such as explicit user acceptance testing and stakeholder review—would improve traceability and risk management. A complexity score of 8 reflects the multifaceted technical, security, and process challenges involved, consistent with high cyclomatic and cognitive complexity as described in standard metrics[1][3]."
 		}
 	]
 }
