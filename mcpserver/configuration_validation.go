@@ -342,14 +342,17 @@ func (v *ConfigurationValidator) isValidWildcardPattern(pattern string) bool {
 	// Allow patterns like "mcp__toolname__*", "environment_*", "cu_*"
 	if strings.Contains(pattern, "__") {
 		// MCP-style patterns should follow specific format
-		if !strings.HasPrefix(pattern, "mcp__") {
-			// Check if it's a valid internal separator pattern
+		if strings.HasPrefix(pattern, "mcp__") {
+			// Valid MCP pattern format
 			parts := strings.Split(pattern, "__")
 			for _, part := range parts {
 				if part == "" || strings.TrimSpace(part) == "" {
 					return false // Empty parts not allowed
 				}
 			}
+		} else {
+			// Double underscore patterns not starting with mcp__ are invalid
+			return false
 		}
 	}
 
