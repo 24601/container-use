@@ -91,7 +91,14 @@ const ConfigurationDashboard: React.FC = () => {
 
   return (
     <ErrorBoundary>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Skip Navigation Link */}
+      <a 
+        href="#main-content" 
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 bg-blue-600 text-white px-4 py-2 rounded z-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+      >
+        Skip to main content
+      </a>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8" id="main-content">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -109,20 +116,23 @@ const ConfigurationDashboard: React.FC = () => {
             <button
               type="button"
               className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              aria-label="Import configuration from file"
             >
-              <CloudArrowDownIcon className="h-4 w-4 mr-2" />
+              <CloudArrowDownIcon className="h-4 w-4 mr-2" aria-hidden="true" />
               Import
             </button>
             <button
               type="button"
               className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              aria-label="Export configuration to file"
             >
-              <CloudArrowUpIcon className="h-4 w-4 mr-2" />
+              <CloudArrowUpIcon className="h-4 w-4 mr-2" aria-hidden="true" />
               Export
             </button>
             <button
               type="button"
               className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              aria-label="Create new configuration"
             >
               + New Configuration
             </button>
@@ -135,27 +145,40 @@ const ConfigurationDashboard: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-6">
             <div className="flex items-center">
-              <CheckCircleIcon className="h-5 w-5 text-green-500 mr-2" />
-              <span className="text-sm font-medium text-gray-900">Configuration Active</span>
+              <CheckCircleIcon className="h-5 w-5 text-green-500 mr-2" aria-hidden="true" />
+              <span className="text-sm font-medium text-gray-900">
+                <span className="sr-only">Status: </span>
+                Configuration Active
+              </span>
             </div>
             <div className="text-sm text-gray-500">
-              Last Updated: {new Date(configuration.data.metadata.updatedAt).toLocaleString()}
+              <span className="sr-only">Last updated on </span>
+              Last Updated: <time dateTime={configuration.data.metadata.updatedAt}>
+                {new Date(configuration.data.metadata.updatedAt).toLocaleString()}
+              </time>
             </div>
           </div>
           <div className="flex items-center space-x-6">
             <div className="flex items-center">
-              <ServerStackIcon className="h-5 w-5 text-blue-500 mr-2" />
+              <ServerStackIcon className="h-5 w-5 text-blue-500 mr-2" aria-hidden="true" />
               <span className="text-sm text-gray-900">
+                <span className="sr-only">{activeServers} of {totalServers} servers are active. </span>
                 {activeServers}/{totalServers} Servers Active
               </span>
             </div>
             <div className="flex items-center">
-              <span className="text-sm text-gray-900">{repositoryCount} Repositories</span>
+              <span className="text-sm text-gray-900">
+                <span className="sr-only">{repositoryCount} configured repositories. </span>
+                {repositoryCount} Repositories
+              </span>
             </div>
             {hasWarnings && (
               <div className="flex items-center">
-                <ExclamationTriangleIcon className="h-5 w-5 text-yellow-500 mr-2" />
-                <span className="text-sm text-yellow-600">Warnings</span>
+                <ExclamationTriangleIcon className="h-5 w-5 text-yellow-500 mr-2" aria-hidden="true" />
+                <span className="text-sm text-yellow-600">
+                  <span className="sr-only">Alert: Configuration has </span>
+                  Warnings
+                </span>
               </div>
             )}
           </div>
@@ -164,9 +187,12 @@ const ConfigurationDashboard: React.FC = () => {
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <button className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left">
+        <button 
+          className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          aria-label="Quick Setup - Get started fast with default configuration"
+        >
           <div className="flex items-center">
-            <div className="bg-blue-100 p-2 rounded-lg mr-3">
+            <div className="bg-blue-100 p-2 rounded-lg mr-3" aria-hidden="true">
               <span className="text-xl">🚀</span>
             </div>
             <div>
@@ -175,9 +201,12 @@ const ConfigurationDashboard: React.FC = () => {
             </div>
           </div>
         </button>
-        <button className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left">
+        <button 
+          className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          aria-label="Advanced Configuration - Customize settings for your needs"
+        >
           <div className="flex items-center">
-            <div className="bg-purple-100 p-2 rounded-lg mr-3">
+            <div className="bg-purple-100 p-2 rounded-lg mr-3" aria-hidden="true">
               <span className="text-xl">🔧</span>
             </div>
             <div>
@@ -186,9 +215,12 @@ const ConfigurationDashboard: React.FC = () => {
             </div>
           </div>
         </button>
-        <button className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left">
+        <button 
+          className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          aria-label="Analytics Dashboard - View configuration usage metrics"
+        >
           <div className="flex items-center">
-            <div className="bg-green-100 p-2 rounded-lg mr-3">
+            <div className="bg-green-100 p-2 rounded-lg mr-3" aria-hidden="true">
               <span className="text-xl">📊</span>
             </div>
             <div>
@@ -197,9 +229,12 @@ const ConfigurationDashboard: React.FC = () => {
             </div>
           </div>
         </button>
-        <button className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left">
+        <button 
+          className="bg-white p-4 rounded-lg shadow hover:shadow-md transition-shadow duration-200 text-left focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+          aria-label="Team Management - Manage user access and permissions"
+        >
           <div className="flex items-center">
-            <div className="bg-orange-100 p-2 rounded-lg mr-3">
+            <div className="bg-orange-100 p-2 rounded-lg mr-3" aria-hidden="true">
               <span className="text-xl">👥</span>
             </div>
             <div>
@@ -213,8 +248,11 @@ const ConfigurationDashboard: React.FC = () => {
       {/* Configuration Tabs */}
       <div className="bg-white shadow rounded-lg">
         <Tab.Group selectedIndex={selectedTabIndex} onChange={setSelectedTabIndex}>
-          <Tab.List className="flex space-x-1 rounded-t-lg bg-blue-900/20 p-1">
-            {tabs.map((tab) => (
+          <Tab.List 
+            className="flex space-x-1 rounded-t-lg bg-blue-900/20 p-1"
+            aria-label="Configuration sections"
+          >
+            {tabs.map((tab, index) => (
               <Tab
                 key={tab.name}
                 className={({ selected }) =>
@@ -226,9 +264,11 @@ const ConfigurationDashboard: React.FC = () => {
                       : 'text-blue-100 hover:bg-white/[0.12] hover:text-white'
                   )
                 }
+                id={`tab-${index}`}
+                aria-controls={`tabpanel-${index}`}
               >
                 <div className="flex items-center justify-center space-x-2">
-                  <tab.icon className="h-5 w-5" />
+                  <tab.icon className="h-5 w-5" aria-hidden="true" />
                   <span>{tab.name}</span>
                 </div>
               </Tab>
@@ -242,6 +282,8 @@ const ConfigurationDashboard: React.FC = () => {
                   'rounded-b-lg bg-white p-6',
                   'ring-white ring-opacity-60 ring-offset-2 ring-offset-blue-400 focus:outline-none focus:ring-2'
                 )}
+                id={`tabpanel-${idx}`}
+                aria-labelledby={`tab-${idx}`}
               >
                 {tab.component}
               </Tab.Panel>

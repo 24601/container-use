@@ -363,7 +363,7 @@
               4
             ],
             "details": "Acceptance criteria: Invalid configurations are rejected with descriptive error messages.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -374,8 +374,8 @@
               2,
               4
             ],
-            "details": "Acceptance criteria: UI passes accessibility checks and is usable with assistive technologies.",
-            "status": "pending",
+            "details": "Acceptance criteria: UI passes accessibility checks and is usable with assistive technologies.\n<info added on 2025-07-07T08:31:59.620Z>\nImplemented comprehensive accessibility improvements for the configuration management UI:\n\n1. Button Accessibility:\n   - Added aria-label attributes to Import/Export buttons\n   - Enhanced quick action buttons with descriptive aria-labels\n   - Added focus indicators with consistent focus:ring styling\n\n2. Tab Navigation Enhancement:\n   - Added aria-label to Tab.List for \"Configuration sections\"\n   - Implemented proper tab/tabpanel associations with id/aria-controls\n   - Added aria-labelledby to Tab.Panel elements\n   - Set aria-hidden=\"true\" on decorative icons\n\n3. Status Information Improvements:\n   - Added screen reader-only content with sr-only class\n   - Enhanced status indicators with descriptive hidden text\n   - Added semantic time element with dateTime attribute\n   - Improved warning messages with contextual information\n\n4. Navigation Enhancement:\n   - Added skip navigation link for keyboard users\n   - Skip link appears on focus with proper styling\n   - Added main-content landmark for screen readers\n\n5. Icon Accessibility:\n   - Set aria-hidden=\"true\" on all decorative icons\n   - Preserved visual design while improving screen reader experience\n\nAll changes maintain the existing visual design while significantly improving WCAG 2.1 AA compliance. The components are now more accessible to users with disabilities, including those using screen readers and keyboard navigation.\n</info added on 2025-07-07T08:31:59.620Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1264,7 +1264,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T08:07:41.156Z",
+      "updated": "2025-07-07T08:32:08.659Z",
       "description": "Tasks for master context"
     }
   }

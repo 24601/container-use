@@ -373,7 +373,7 @@ func TestConfigurationValidation(t *testing.T) {
 
 		err := configAPI.validateGlobalConfiguration(invalidConfig)
 		assert.Error(t, err)
-		assert.Contains(t, err.Error(), "invalid theme")
+		assert.Contains(t, err.Error(), "Invalid theme")
 	})
 }
 
