@@ -11,6 +11,111 @@ import (
 	"github.com/gorilla/mux"
 )
 
+// ErrorType represents different types of errors
+type ErrorType string
+
+const (
+	ErrorTypeValidation     ErrorType = "validation"
+	ErrorTypeAuthentication ErrorType = "authentication"
+	ErrorTypeAuthorization  ErrorType = "authorization"
+	ErrorTypeNotFound       ErrorType = "not_found"
+	ErrorTypeConflict       ErrorType = "conflict"
+	ErrorTypeInternal       ErrorType = "internal"
+	ErrorTypeTimeout        ErrorType = "timeout"
+	ErrorTypeRateLimit      ErrorType = "rate_limit"
+)
+
+// APIError represents a structured API error response
+type APIError struct {
+	Type        ErrorType   `json:"type"`
+	Message     string      `json:"message"`
+	Details     interface{} `json:"details,omitempty"`
+	Code        string      `json:"code,omitempty"`
+	RequestID   string      `json:"requestId,omitempty"`
+	Timestamp   time.Time   `json:"timestamp"`
+	Suggestions []string    `json:"suggestions,omitempty"`
+}
+
+// ValidationError represents field-specific validation errors
+type ValidationError struct {
+	Field   string `json:"field"`
+	Value   string `json:"value"`
+	Message string `json:"message"`
+	Code    string `json:"code"`
+}
+
+// Error implements the error interface
+func (e *APIError) Error() string {
+	return e.Message
+}
+
+// NewAPIError creates a new API error
+func NewAPIError(errorType ErrorType, message string, details interface{}) *APIError {
+	return &APIError{
+		Type:      errorType,
+		Message:   message,
+		Details:   details,
+		Timestamp: time.Now(),
+	}
+}
+
+// writeErrorResponse writes a structured error response
+func (api *ConfigurationAPI) writeErrorResponse(w http.ResponseWriter, r *http.Request, err *APIError, statusCode int) {
+	// Add request ID if available
+	if requestID := r.Header.Get("X-Request-ID"); requestID != "" {
+		err.RequestID = requestID
+	}
+
+	// Add helpful suggestions based on error type
+	switch err.Type {
+	case ErrorTypeValidation:
+		err.Suggestions = []string{
+			"Check the request body format and required fields",
+			"Verify that all values are within valid ranges",
+			"Ensure enum values match the expected options",
+		}
+	case ErrorTypeAuthentication:
+		err.Suggestions = []string{
+			"Check if authentication token is valid and not expired",
+			"Verify the Authorization header is properly formatted",
+		}
+	case ErrorTypeAuthorization:
+		err.Suggestions = []string{
+			"Contact an administrator to request the required permissions",
+			"Verify you have the correct role assignments",
+		}
+	case ErrorTypeNotFound:
+		err.Suggestions = []string{
+			"Check if the resource ID is correct",
+			"Verify the resource exists and you have access to it",
+		}
+	case ErrorTypeConflict:
+		err.Suggestions = []string{
+			"Check if the resource already exists",
+			"Ensure the resource is not in use by other components",
+		}
+	case ErrorTypeInternal:
+		err.Suggestions = []string{
+			"Try again in a few moments",
+			"Contact support if the issue persists",
+		}
+	}
+
+	// Log the error
+	api.structuredLogger.LogError(r.Context(), "api_error", err, map[string]interface{}{
+		"path":        r.URL.Path,
+		"method":      r.Method,
+		"status_code": statusCode,
+		"error_type":  err.Type,
+		"user_id":     r.Context().Value("userID"),
+	})
+
+	// Write response
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(statusCode)
+	json.NewEncoder(w).Encode(err)
+}
+
 // Repository Configuration Handlers
 
 // GET /api/configuration/repository/{id}
@@ -18,12 +123,22 @@ func (api *ConfigurationAPI) handleGetRepositoryConfiguration(w http.ResponseWri
 	vars := mux.Vars(r)
 	repoID := vars["id"]
 
+	if repoID == "" {
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeValidation, "Repository ID is required", map[string]string{
+			"parameter": "id",
+			"location":  "path",
+		}), http.StatusBadRequest)
+		return
+	}
+
 	api.configStore.mu.RLock()
 	defer api.configStore.mu.RUnlock()
 
 	config, exists := api.configStore.repoConfigs[repoID]
 	if !exists {
-		http.Error(w, "Repository configuration not found", http.StatusNotFound)
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeNotFound, "Repository configuration not found", map[string]string{
+			"repository_id": repoID,
+		}), http.StatusNotFound)
 		return
 	}
 
@@ -36,15 +151,27 @@ func (api *ConfigurationAPI) handleUpdateRepositoryConfiguration(w http.Response
 	vars := mux.Vars(r)
 	repoID := vars["id"]
 
+	if repoID == "" {
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeValidation, "Repository ID is required", map[string]string{
+			"parameter": "id",
+			"location":  "path",
+		}), http.StatusBadRequest)
+		return
+	}
+
 	var config RepositoryConfiguration
 	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
-		http.Error(w, "Invalid JSON", http.StatusBadRequest)
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeValidation, "Invalid JSON in request body", map[string]string{
+			"error": err.Error(),
+		}), http.StatusBadRequest)
 		return
 	}
 
 	// Validate repository configuration
-	if err := api.validateRepositoryConfiguration(&config); err != nil {
-		http.Error(w, fmt.Sprintf("Invalid configuration: %v", err), http.StatusBadRequest)
+	if validationErrors := api.validateRepositoryConfigurationData(repoID, &config); len(validationErrors) > 0 {
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeValidation, "Configuration validation failed", map[string]interface{}{
+			"errors": validationErrors,
+		}), http.StatusBadRequest)
 		return
 	}
 
@@ -80,14 +207,21 @@ func (api *ConfigurationAPI) handleUpdateRepositoryConfiguration(w http.Response
 			"user_id":       userID,
 			"repository_id": repoID,
 		})
-		http.Error(w, "Failed to save configuration", http.StatusInternalServerError)
+		api.writeErrorResponse(w, r, NewAPIError(ErrorTypeInternal, "Failed to save configuration", map[string]string{
+			"repository_id": repoID,
+		}), http.StatusInternalServerError)
 		return
 	}
 
+	// Success response
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"message": "Repository configuration updated successfully",
+		"data": map[string]interface{}{
+			"repository_id": repoID,
+			"updated_at":    time.Now(),
+		},
 	})
 }
 
@@ -1126,6 +1260,75 @@ func (api *ConfigurationAPI) validateTeam(team *Team) error {
 	}
 
 	return nil
+}
+
+// validateRepositoryConfigurationData validates repository configuration with detailed errors
+func (api *ConfigurationAPI) validateRepositoryConfigurationData(repoID string, config *RepositoryConfiguration) []ValidationError {
+	var errors []ValidationError
+
+	// Validate environment settings
+	if config.Environment != nil {
+		if config.Environment.MaxEnvironments <= 0 {
+			errors = append(errors, ValidationError{
+				Field:   fmt.Sprintf("repositories.%s.environment.maxEnvironments", repoID),
+				Value:   strconv.Itoa(config.Environment.MaxEnvironments),
+				Message: "Max environments must be positive",
+				Code:    "invalid_range",
+			})
+		}
+
+		validIsolationLevels := []string{"low", "medium", "high"}
+		isolationValid := false
+		for _, level := range validIsolationLevels {
+			if config.Environment.IsolationLevel == level {
+				isolationValid = true
+				break
+			}
+		}
+		if !isolationValid && config.Environment.IsolationLevel != "" {
+			errors = append(errors, ValidationError{
+				Field:   fmt.Sprintf("repositories.%s.environment.isolationLevel", repoID),
+				Value:   config.Environment.IsolationLevel,
+				Message: "Isolation level must be one of: low, medium, high",
+				Code:    "invalid_enum",
+			})
+		}
+
+		if config.Environment.CleanupDelay < 0 {
+			errors = append(errors, ValidationError{
+				Field:   fmt.Sprintf("repositories.%s.environment.cleanupDelay", repoID),
+				Value:   strconv.Itoa(config.Environment.CleanupDelay),
+				Message: "Cleanup delay must be non-negative",
+				Code:    "invalid_range",
+			})
+		}
+	}
+
+	// Validate security overrides
+	if config.Security != nil {
+		if config.Security.MaxTimeout != 0 && config.Security.MaxTimeout <= 0 {
+			errors = append(errors, ValidationError{
+				Field:   fmt.Sprintf("repositories.%s.security.maxTimeout", repoID),
+				Value:   strconv.Itoa(config.Security.MaxTimeout),
+				Message: "Max timeout must be positive if specified",
+				Code:    "invalid_range",
+			})
+		}
+
+		// Validate custom allowlist patterns
+		for i, pattern := range config.Security.CustomAllowlist {
+			if pattern == "" {
+				errors = append(errors, ValidationError{
+					Field:   fmt.Sprintf("repositories.%s.security.customAllowlist[%d]", repoID, i),
+					Value:   pattern,
+					Message: "Allowlist pattern cannot be empty",
+					Code:    "required",
+				})
+			}
+		}
+	}
+
+	return errors
 }
 
 // Helper function to escape CSV fields containing commas, quotes, or newlines

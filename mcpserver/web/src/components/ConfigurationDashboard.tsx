@@ -18,6 +18,7 @@ import PermissionManager from './PermissionManager';
 import AuditLogViewer from './AuditLogViewer';
 import LoadingSpinner from './LoadingSpinner';
 import ErrorMessage from './ErrorMessage';
+import ErrorBoundary from './ErrorBoundary';
 
 const ConfigurationDashboard: React.FC = () => {
   const [selectedTabIndex, setSelectedTabIndex] = useState(0);
@@ -32,9 +33,12 @@ const ConfigurationDashboard: React.FC = () => {
   }
 
   if (error) {
+    const errorDetails = (error as any)?.apiError;
     return (
       <ErrorMessage
-        message="Failed to load configuration"
+        message={errorDetails?.message || "Failed to load configuration"}
+        details={errorDetails?.details ? JSON.stringify(errorDetails.details, null, 2) : undefined}
+        suggestions={errorDetails?.suggestions}
         onRetry={() => refetch()}
       />
     );
@@ -86,7 +90,8 @@ const ConfigurationDashboard: React.FC = () => {
   const hasWarnings = serverStatus.some(s => !s.enabled);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <ErrorBoundary>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center justify-between">
@@ -245,6 +250,7 @@ const ConfigurationDashboard: React.FC = () => {
         </Tab.Group>
       </div>
     </div>
+    </ErrorBoundary>
   );
 };
 

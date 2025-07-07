@@ -17,6 +17,36 @@ import {
   Team,
 } from '../types/configuration';
 
+// Enhanced error handling utilities
+const handleApiError = (error: any, defaultMessage: string) => {
+  if (error.apiError) {
+    // Handle structured API errors
+    const { message, suggestions = [] } = error.apiError;
+    
+    // Show main error message
+    toast.error(message || defaultMessage);
+    
+    // Show suggestions if available
+    if (suggestions.length > 0) {
+      suggestions.forEach((suggestion: string, index: number) => {
+        setTimeout(() => {
+          toast(suggestion, {
+            icon: '💡',
+            duration: 4000,
+          });
+        }, 500 * (index + 1)); // Stagger suggestion toasts
+      });
+    }
+  } else {
+    // Fallback to basic error handling
+    toast.error(error.response?.data?.message || defaultMessage);
+  }
+};
+
+const handleApiSuccess = (response: any, defaultMessage: string) => {
+  toast.success(response.data?.message || defaultMessage);
+};
+
 // Configuration hooks
 export const useConfiguration = () => {
   return useQuery(['configuration'], () => configurationApi.getConfiguration(), {
@@ -34,10 +64,10 @@ export const useUpdateConfiguration = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['configuration']);
-        toast.success(response.data.message || 'Configuration updated successfully');
+        handleApiSuccess(response, 'Configuration updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update configuration');
+        handleApiError(error, 'Failed to update configuration');
       },
     }
   );
@@ -58,10 +88,10 @@ export const useUpdateGlobalConfiguration = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['globalConfiguration', 'configuration']);
-        toast.success(response.data.message || 'Global configuration updated successfully');
+        handleApiSuccess(response, 'Global configuration updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update global configuration');
+        handleApiError(error, 'Failed to update global configuration');
       },
     }
   );
@@ -89,10 +119,10 @@ export const useUpdateRepositoryConfiguration = () => {
       onSuccess: (response: any, { repoId }: any) => {
         queryClient.invalidateQueries(['repositoryConfiguration', repoId]);
         queryClient.invalidateQueries(['configuration']);
-        toast.success(response.data.message || 'Repository configuration updated successfully');
+        handleApiSuccess(response, 'Repository configuration updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update repository configuration');
+        handleApiError(error, 'Failed to update repository configuration');
       },
     }
   );
@@ -107,10 +137,10 @@ export const useDeleteRepositoryConfiguration = () => {
       onSuccess: (response: any, repoId: any) => {
         queryClient.invalidateQueries(['repositoryConfiguration', repoId]);
         queryClient.invalidateQueries(['configuration']);
-        toast.success(response.data.message || 'Repository configuration deleted successfully');
+        handleApiSuccess(response, 'Repository configuration deleted successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to delete repository configuration');
+        handleApiError(error, 'Failed to delete repository configuration');
       },
     }
   );
@@ -122,13 +152,13 @@ export const useTestConfiguration = () => {
     {
       onSuccess: (response: any) => {
         if (response.data.success) {
-          toast.success(response.data.message || 'Configuration test passed');
+          handleApiSuccess(response, 'Configuration test passed');
         } else {
           toast.error(response.data.message || 'Configuration test failed');
         }
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Configuration test failed');
+        handleApiError(error, 'Configuration test failed');
       },
     }
   );
@@ -150,10 +180,10 @@ export const useCreateRole = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['roles']);
-        toast.success(response.data.message || 'Role created successfully');
+        handleApiSuccess(response, 'Role created successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to create role');
+        handleApiError(error, 'Failed to create role');
       },
     }
   );
@@ -168,10 +198,10 @@ export const useUpdateRole = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['roles']);
-        toast.success(response.data.message || 'Role updated successfully');
+        handleApiSuccess(response, 'Role updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update role');
+        handleApiError(error, 'Failed to update role');
       },
     }
   );
@@ -185,10 +215,10 @@ export const useDeleteRole = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['roles']);
-        toast.success(response.data.message || 'Role deleted successfully');
+        handleApiSuccess(response, 'Role deleted successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to delete role');
+        handleApiError(error, 'Failed to delete role');
       },
     }
   );
@@ -210,10 +240,10 @@ export const useCreateUser = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['users']);
-        toast.success(response.data.message || 'User created successfully');
+        handleApiSuccess(response, 'User created successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to create user');
+        handleApiError(error, 'Failed to create user');
       },
     }
   );
@@ -228,10 +258,10 @@ export const useUpdateUser = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['users']);
-        toast.success(response.data.message || 'User updated successfully');
+        handleApiSuccess(response, 'User updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update user');
+        handleApiError(error, 'Failed to update user');
       },
     }
   );
@@ -245,10 +275,10 @@ export const useDeleteUser = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['users']);
-        toast.success(response.data.message || 'User deleted successfully');
+        handleApiSuccess(response, 'User deleted successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to delete user');
+        handleApiError(error, 'Failed to delete user');
       },
     }
   );
@@ -270,10 +300,10 @@ export const useCreateTeam = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['teams']);
-        toast.success(response.data.message || 'Team created successfully');
+        handleApiSuccess(response, 'Team created successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to create team');
+        handleApiError(error, 'Failed to create team');
       },
     }
   );
@@ -288,10 +318,10 @@ export const useUpdateTeam = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['teams']);
-        toast.success(response.data.message || 'Team updated successfully');
+        handleApiSuccess(response, 'Team updated successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to update team');
+        handleApiError(error, 'Failed to update team');
       },
     }
   );
@@ -305,10 +335,10 @@ export const useDeleteTeam = () => {
     {
       onSuccess: (response: any) => {
         queryClient.invalidateQueries(['teams']);
-        toast.success(response.data.message || 'Team deleted successfully');
+        handleApiSuccess(response, 'Team deleted successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to delete team');
+        handleApiError(error, 'Failed to delete team');
       },
     }
   );
@@ -357,7 +387,7 @@ export const useExportAuditLog = () => {
         toast.success('Audit log exported successfully');
       },
       onError: (error: any) => {
-        toast.error(error.response?.data?.message || 'Failed to export audit log');
+        handleApiError(error, 'Failed to export audit log');
       },
     }
   );

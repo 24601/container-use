@@ -31,15 +31,34 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Add response interceptor for error handling
+// Add response interceptor for enhanced error handling
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    // Enhanced error handling for structured API errors
+    if (error.response?.data) {
+      const apiError = error.response.data;
+      
+      // If it's a structured API error, enhance the error object
+      if (apiError.type && apiError.message) {
+        error.apiError = {
+          type: apiError.type,
+          message: apiError.message,
+          details: apiError.details,
+          code: apiError.code,
+          requestId: apiError.requestId,
+          timestamp: apiError.timestamp,
+          suggestions: apiError.suggestions || [],
+        };
+      }
+    }
+
     if (error.response?.status === 401) {
       // Handle authentication errors
       localStorage.removeItem('auth_token');
       window.location.href = '/login';
     }
+    
     return Promise.reject(error);
   }
 );
