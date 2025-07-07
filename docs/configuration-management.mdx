@@ -1,0 +1,542 @@
+---
+title: "Configuration Management"
+description: "Complete guide to Container Use configuration management system with Amp UI integration, including schema, API, security, and troubleshooting."
+icon: cog
+---
+
+## Overview
+
+Container Use includes a comprehensive configuration management system that integrates seamlessly with Amp's MCP configuration panel. The system supports both global and repository-level settings with enterprise-grade features including role-based access control, audit logging, and team sharing capabilities.
+
+<Note>The configuration management system is accessible through both the web UI and REST API endpoints.</Note>
+
+## Architecture
+
+The configuration system is built with a layered architecture:
+
+1. **Frontend**: React-based UI components with accessibility compliance
+2. **Backend**: Go-based REST API with comprehensive security middleware
+3. **Storage**: JSON-based configuration files with structured organization
+4. **Security**: Multi-layered security with authentication, authorization, and audit logging
+
+### Key Components
+
+- **Configuration API** (`configuration_api.go`): RESTful endpoints for CRUD operations
+- **Configuration Store**: Persistent storage management for all configuration data
+- **Security Framework**: Authentication, authorization, rate limiting, and CSRF protection
+- **Web UI**: React components for user-friendly configuration management
+- **Validation Engine**: Comprehensive configuration validation with detailed error reporting
+
+## Configuration Schema
+
+### Global Configuration
+
+Global settings apply system-wide and include:
+
+```json
+{
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio"],
+      "allowlist": ["environment_*", "list_*", "inspect_*"],
+      "timeout": 120,
+      "enabled": true,
+      "environment": {}
+    }
+  },
+  "ui": {
+    "theme": "auto",
+    "language": "en",
+    "notifications": true,
+    "autoSave": true,
+    "saveDelay": 5
+  },
+  "security": {
+    "requireAuth": true,
+    "sessionTimeout": 3600,
+    "maxConcurrentUsers": 100,
+    "allowedOrigins": ["*"],
+    "rateLimiting": true,
+    "auditLogging": true
+  },
+  "features": {
+    "teamSharing": true,
+    "advancedEditor": true,
+    "realTimeUpdates": true,
+    "configurationImport": true,
+    "configurationExport": true
+  }
+}
+```
+
+### Repository Configuration
+
+Repository-specific settings support inheritance and overrides:
+
+```json
+{
+  "inherit": true,
+  "overrides": {
+    "mcpServers": {
+      "container-use": {
+        "allowlist": ["environment_create", "environment_run_cmd"]
+      }
+    }
+  },
+  "environment": {
+    "maxEnvironments": 5,
+    "autoCleanup": true,
+    "cleanupDelay": 300,
+    "isolationLevel": "high"
+  },
+  "security": {
+    "customAllowlist": ["specific_tool_*"],
+    "maxTimeout": 60,
+    "requireApproval": true
+  },
+  "metadata": {
+    "createdAt": "2023-01-01T00:00:00Z",
+    "updatedAt": "2023-01-01T00:00:00Z",
+    "lastAccess": "2023-01-01T00:00:00Z",
+    "accessCount": 10
+  }
+}
+```
+
+## Role-Based Access Control (RBAC)
+
+The system includes a comprehensive RBAC implementation with predefined roles:
+
+### Default Roles
+
+#### Administrator
+- Full system access with all permissions
+- Can manage users, roles, and global configuration
+- Access to audit logs and system monitoring
+
+#### Developer
+- Repository configuration access
+- Limited global configuration read access
+- Can modify repository-specific settings
+
+#### Viewer
+- Read-only access to configurations
+- Cannot modify any settings
+- Suitable for audit and review purposes
+
+### Permission Structure
+
+```json
+{
+  "id": "config.global.write",
+  "name": "Write Global Configuration",
+  "description": "Modify global configuration settings",
+  "resource": "configuration",
+  "actions": ["write", "update"]
+}
+```
+
+## API Reference
+
+### Authentication
+
+All API endpoints require authentication except for health checks and security status endpoints.
+
+```bash
+# Get CSRF token
+GET /api/csrf-token
+
+# Example response
+{
+  "token": "abc123...",
+  "expiresAt": "2023-01-01T01:00:00Z"
+}
+```
+
+### Configuration Endpoints
+
+#### Get Full Configuration
+```bash
+GET /api/configuration
+```
+
+#### Update Full Configuration
+```bash
+PUT /api/configuration
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+
+{
+  "version": "1.0.0",
+  "global": { ... },
+  "repositories": { ... }
+}
+```
+
+#### Global Configuration
+```bash
+# Get global configuration
+GET /api/configuration/global
+
+# Update global configuration
+PUT /api/configuration/global
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+
+{
+  "mcpServers": { ... },
+  "ui": { ... }
+}
+```
+
+#### Repository Configuration
+```bash
+# Get repository configuration
+GET /api/configuration/repository/{id}
+
+# Update repository configuration
+PUT /api/configuration/repository/{id}
+
+# Delete repository configuration
+DELETE /api/configuration/repository/{id}
+```
+
+### Validation and Testing
+
+#### Validate Configuration
+```bash
+POST /api/configuration/validate
+Content-Type: application/json
+
+{
+  "version": "1.0.0",
+  "global": { ... }
+}
+```
+
+#### Test Configuration
+```bash
+POST /api/configuration/test
+Content-Type: application/json
+
+{
+  "version": "1.0.0",
+  "global": { ... }
+}
+```
+
+### User and Role Management
+
+#### Users
+```bash
+GET /api/users              # List users
+POST /api/users             # Create user
+GET /api/users/{id}         # Get user
+PUT /api/users/{id}         # Update user
+DELETE /api/users/{id}      # Delete user
+```
+
+#### Roles
+```bash
+GET /api/roles              # List roles
+POST /api/roles             # Create role
+GET /api/roles/{id}         # Get role
+PUT /api/roles/{id}         # Update role
+DELETE /api/roles/{id}      # Delete role
+```
+
+#### Teams
+```bash
+GET /api/teams              # List teams
+POST /api/teams             # Create team
+GET /api/teams/{id}         # Get team
+PUT /api/teams/{id}         # Update team
+DELETE /api/teams/{id}      # Delete team
+```
+
+### Audit and Monitoring
+
+#### Audit Log
+```bash
+GET /api/audit              # Get audit entries
+GET /api/audit/export       # Export audit log
+```
+
+#### System Status
+```bash
+GET /api/health             # Health check
+GET /api/version            # Version information
+GET /api/security/status    # Security configuration status
+```
+
+## Web UI Features
+
+### Configuration Dashboard
+
+The web interface provides a tabbed dashboard with the following sections:
+
+1. **Global Configuration**: System-wide settings management
+2. **Repository Configuration**: Per-repository settings with inheritance
+3. **Permission Management**: User, role, and team administration
+4. **Audit Log**: Historical changes and system events
+
+### Accessibility Features
+
+The UI is designed with WCAG 2.1 AA compliance:
+
+- Screen reader support with proper ARIA labels
+- Keyboard navigation with skip links
+- High contrast visual design
+- Descriptive error messages and status indicators
+
+### Key UI Components
+
+- **Configuration Forms**: Dynamic forms with real-time validation
+- **Status Indicators**: Visual feedback for configuration states
+- **Import/Export**: Bulk configuration management capabilities
+- **Real-time Updates**: Live configuration synchronization
+
+## Security Features
+
+### Multi-layered Security
+
+1. **Authentication**: Token-based authentication with session management
+2. **Authorization**: Fine-grained permission checking
+3. **CSRF Protection**: Cross-site request forgery prevention
+4. **Rate Limiting**: Per-client request throttling
+5. **Input Sanitization**: XSS and injection attack prevention
+6. **Security Headers**: Comprehensive HTTP security headers
+
+### Security Configuration
+
+```json
+{
+  "enableRateLimit": true,
+  "rateLimitPerMinute": 60,
+  "rateLimitBurst": 10,
+  "enableCSRFProtection": true,
+  "csrfTokenExpiry": "1h",
+  "maxRequestBodySize": 1048576,
+  "enableContentTypeCheck": true,
+  "allowedOrigins": ["*"],
+  "enableSecurityHeaders": true,
+  "enableInputSanitization": true
+}
+```
+
+### Audit Logging
+
+All configuration changes are logged with:
+
+- User identification
+- Timestamp and action details
+- Before/after values for changes
+- Request metadata (IP, user agent)
+- Security events and warnings
+
+## File Structure
+
+Configuration files are organized as follows:
+
+```
+.config/
+├── global.json              # Global configuration
+├── metadata.json            # System metadata and audit trail
+├── repositories/            # Repository configurations
+│   ├── repo1.json
+│   └── repo2.json
+├── roles/                   # Role definitions
+│   ├── admin.json
+│   ├── developer.json
+│   └── viewer.json
+├── users/                   # User assignments
+│   ├── user1.json
+│   └── user2.json
+└── teams/                   # Team configurations
+    ├── team1.json
+    └── team2.json
+```
+
+## Integration with Amp
+
+### MCP Configuration Panel
+
+The system integrates with Amp's MCP configuration panel by:
+
+1. **Exposing REST API**: Standard endpoints for configuration CRUD operations
+2. **Schema Validation**: Ensuring configuration compatibility with Amp requirements
+3. **Real-time Updates**: Synchronizing changes across Amp and Container Use
+4. **Security Integration**: Leveraging Amp's authentication and authorization
+
+### Configuration Inheritance
+
+Repository configurations inherit from global settings with the ability to override specific values:
+
+```json
+{
+  "inherit": true,
+  "overrides": {
+    "mcpServers": {
+      "container-use": {
+        "timeout": 60
+      }
+    }
+  }
+}
+```
+
+## Troubleshooting
+
+### Common Issues
+
+<AccordionGroup>
+  <Accordion title="Configuration validation errors">
+    - Check JSON syntax and structure
+    - Verify required fields are present
+    - Ensure data types match schema requirements
+    - Review validation error messages for specific issues
+  </Accordion>
+
+  <Accordion title="Authentication failures">
+    - Verify CSRF token is included in requests
+    - Check user permissions and role assignments
+    - Ensure session hasn't expired
+    - Validate API key or authentication token
+  </Accordion>
+
+  <Accordion title="Rate limiting">
+    - Check if rate limit is exceeded (HTTP 429)
+    - Wait for rate limit window to reset
+    - Consider adjusting rate limit configuration
+    - Implement proper retry logic with exponential backoff
+  </Accordion>
+
+  <Accordion title="Configuration not saving">
+    - Verify write permissions on configuration directory
+    - Check disk space availability
+    - Review server logs for specific error messages
+    - Ensure proper JSON structure and validation
+  </Accordion>
+
+  <Accordion title="UI not loading">
+    - Check browser console for JavaScript errors
+    - Verify API endpoints are accessible
+    - Ensure proper CORS configuration
+    - Clear browser cache and reload
+  </Accordion>
+</AccordionGroup>
+
+### Logging and Debugging
+
+Enable debug logging by setting environment variables:
+
+```bash
+export CONFIG_DEBUG=true
+export LOG_LEVEL=debug
+```
+
+Log files are located at:
+- Configuration API: `/var/log/container-use/config-api.log`
+- Web UI: Browser console
+- Audit logs: `/var/log/container-use/audit.log`
+
+### Validation Errors
+
+Configuration validation provides detailed error messages:
+
+```json
+{
+  "valid": false,
+  "errors": [
+    {
+      "field": "global.mcpServers.container-use.timeout",
+      "message": "Timeout must be between 1 and 300 seconds",
+      "code": "VALUE_OUT_OF_RANGE",
+      "value": 500
+    }
+  ],
+  "warnings": [
+    {
+      "field": "global.ui.theme",
+      "message": "Theme 'custom' is not officially supported",
+      "code": "UNSUPPORTED_VALUE"
+    }
+  ]
+}
+```
+
+## Best Practices
+
+### Configuration Management
+
+1. **Version Control**: Keep configuration files in version control
+2. **Environment Separation**: Use different configurations for dev/staging/prod
+3. **Regular Backups**: Backup configuration files regularly
+4. **Validation**: Always validate configurations before deployment
+5. **Documentation**: Document custom configurations and overrides
+
+### Security
+
+1. **Principle of Least Privilege**: Grant minimal required permissions
+2. **Regular Audits**: Review audit logs regularly
+3. **Strong Authentication**: Use strong authentication mechanisms
+4. **Keep Updated**: Keep the system updated with security patches
+5. **Monitor Access**: Monitor configuration access patterns
+
+### Performance
+
+1. **Caching**: Enable configuration caching where appropriate
+2. **Rate Limiting**: Configure appropriate rate limits
+3. **Resource Limits**: Set reasonable timeout and size limits
+4. **Monitoring**: Monitor API performance and response times
+
+## Migration and Upgrades
+
+### Configuration Migration
+
+When upgrading:
+
+1. **Backup Current Configuration**: Always backup before upgrading
+2. **Check Compatibility**: Review schema changes in release notes
+3. **Test Migration**: Test configuration migration in staging environment
+4. **Gradual Rollout**: Deploy changes gradually across repositories
+
+### Schema Versioning
+
+The system supports schema versioning for backward compatibility:
+
+```json
+{
+  "version": "1.1.0",
+  "global": { ... }
+}
+```
+
+Version history and migration paths are documented in the changelog.
+
+## Support and Resources
+
+### Getting Help
+
+- **Documentation**: Comprehensive guides and API reference
+- **Community**: Join the Container Use community on Discord
+- **Issues**: Report bugs and feature requests on GitHub
+- **Support**: Enterprise support available for commercial users
+
+### Additional Resources
+
+<CardGroup cols={2}>
+  <Card title="API Reference" icon="code" href="/api-reference">
+    Complete API documentation with examples
+  </Card>
+  <Card title="Security Guide" icon="shield" href="/security">
+    Detailed security configuration and best practices
+  </Card>
+  <Card title="Troubleshooting" icon="wrench" href="/troubleshooting">
+    Common issues and solutions
+  </Card>
+  <Card title="Community" icon="users" href="https://discord.gg/YXbtwRQv">
+    Join the Container Use community
+  </Card>
+</CardGroup>

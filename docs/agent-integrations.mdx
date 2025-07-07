@@ -480,11 +480,91 @@ After setting up your agent, verify Container Use is working:
   </Accordion>
 </AccordionGroup>
 
+## Amp Configuration Management
+
+Amp includes a comprehensive configuration management system that provides enterprise-grade features for managing Container Use settings across teams and repositories.
+
+### Features
+
+- **Web-based Configuration Panel**: Intuitive UI for managing all Container Use settings
+- **Global and Repository-level Settings**: Configure settings at multiple levels with inheritance
+- **Role-based Access Control**: Fine-grained permissions for different user types
+- **Team Sharing**: Collaborative configuration management for enterprise environments
+- **Audit Logging**: Complete audit trail of all configuration changes
+- **Real-time Validation**: Immediate feedback on configuration changes
+- **Import/Export**: Bulk configuration management capabilities
+
+### Setup
+
+Amp's configuration management is automatically available when using Container Use with supported Amp versions. The configuration panel provides:
+
+1. **Global Configuration**: System-wide MCP server settings, UI preferences, and security policies
+2. **Repository Configuration**: Per-repository overrides and environment-specific settings
+3. **Permission Management**: User roles, teams, and access control
+4. **Audit Dashboard**: Historical changes and compliance reporting
+
+### Security Features
+
+- **Authentication & Authorization**: Token-based auth with role-based permissions
+- **CSRF Protection**: Cross-site request forgery prevention
+- **Rate Limiting**: Protection against abuse and automated attacks
+- **Input Sanitization**: XSS and injection attack prevention
+- **Comprehensive Logging**: All actions logged for compliance and security
+
+### Configuration Schema
+
+The system uses a structured JSON schema supporting:
+
+```json
+{
+  "version": "1.0.0",
+  "global": {
+    "mcpServers": {
+      "container-use": {
+        "command": "cu",
+        "args": ["stdio"],
+        "allowlist": ["environment_*", "list_*"],
+        "timeout": 120,
+        "enabled": true
+      }
+    },
+    "ui": {
+      "theme": "auto",
+      "language": "en",
+      "notifications": true
+    },
+    "security": {
+      "requireAuth": true,
+      "rateLimiting": true,
+      "auditLogging": true
+    }
+  },
+  "repositories": {
+    "my-repo": {
+      "inherit": true,
+      "overrides": {
+        "environment": {
+          "maxEnvironments": 5,
+          "autoCleanup": true
+        }
+      }
+    }
+  }
+}
+```
+
+<Info>
+  Learn more: [Configuration Management Guide](/configuration-management)
+</Info>
+
 ## Next Steps
 
 <CardGroup cols={2}>
   <Card title="Back to Quickstart" icon="rocket" href="/quickstart">
     Return to the quickstart guide to create your first environment
+  </Card>
+  <Card title="Configuration Management" icon="cog" href="/configuration-management">
+    Learn about Amp's configuration management system
   </Card>
   <Card
     title="Join Community"

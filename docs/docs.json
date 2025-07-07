@@ -26,6 +26,13 @@
             "managing-environments"
           ]
         },
+        {
+          "group": "Configuration",
+          "pages": [
+            "configuration-management",
+            "configuration-api"
+          ]
+        },
           {
             "group": "Integrations",
             "pages": [

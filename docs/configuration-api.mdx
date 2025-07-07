@@ -1,0 +1,979 @@
+---
+title: "Configuration API Reference"
+description: "Complete REST API reference for Container Use configuration management system"
+icon: code
+---
+
+## Overview
+
+The Configuration API provides RESTful endpoints for managing Container Use configurations programmatically. All endpoints support JSON payloads and return structured responses with comprehensive error handling.
+
+<Note>All API endpoints require authentication except for health checks and security status endpoints.</Note>
+
+## Base URL
+
+```
+http://localhost:8080/api
+```
+
+## Authentication
+
+### CSRF Token
+
+For state-changing operations (POST, PUT, DELETE), you must include a CSRF token:
+
+```bash
+# Get CSRF token
+curl -X GET http://localhost:8080/api/csrf-token \
+  -H "Authorization: Bearer your-auth-token"
+```
+
+Response:
+```json
+{
+  "token": "csrf-token-here",
+  "expiresAt": "2023-01-01T01:00:00Z"
+}
+```
+
+Include the token in subsequent requests:
+```bash
+curl -X PUT http://localhost:8080/api/configuration/global \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: csrf-token-here" \
+  -H "Authorization: Bearer your-auth-token" \
+  -d '{"mcpServers": {...}}'
+```
+
+## Configuration Endpoints
+
+### Get Full Configuration
+
+Retrieves the complete configuration including global settings, repositories, roles, users, and teams.
+
+```http
+GET /api/configuration
+```
+
+**Response:**
+```json
+{
+  "version": "1.0.0",
+  "global": {
+    "mcpServers": {
+      "container-use": {
+        "command": "cu",
+        "args": ["stdio"],
+        "allowlist": ["environment_*", "list_*", "inspect_*"],
+        "timeout": 120,
+        "enabled": true,
+        "environment": {}
+      }
+    },
+    "ui": {
+      "theme": "auto",
+      "language": "en",
+      "notifications": true,
+      "autoSave": true,
+      "saveDelay": 5
+    },
+    "security": {
+      "requireAuth": true,
+      "sessionTimeout": 3600,
+      "maxConcurrentUsers": 100,
+      "allowedOrigins": ["*"],
+      "rateLimiting": true,
+      "auditLogging": true
+    },
+    "features": {
+      "teamSharing": true,
+      "advancedEditor": true,
+      "realTimeUpdates": true,
+      "configurationImport": true,
+      "configurationExport": true
+    }
+  },
+  "repositories": {
+    "example-repo": {
+      "inherit": true,
+      "overrides": {},
+      "environment": {
+        "maxEnvironments": 5,
+        "autoCleanup": true,
+        "cleanupDelay": 300,
+        "isolationLevel": "high"
+      },
+      "security": {
+        "customAllowlist": [],
+        "maxTimeout": 60,
+        "requireApproval": false
+      },
+      "metadata": {
+        "createdAt": "2023-01-01T00:00:00Z",
+        "updatedAt": "2023-01-01T00:00:00Z",
+        "lastAccess": "2023-01-01T00:00:00Z",
+        "accessCount": 0
+      }
+    }
+  },
+  "roles": {
+    "admin": {
+      "id": "admin",
+      "name": "Administrator",
+      "description": "Full system access with all permissions",
+      "permissions": [...],
+      "isSystem": true,
+      "createdAt": "2023-01-01T00:00:00Z",
+      "updatedAt": "2023-01-01T00:00:00Z"
+    }
+  },
+  "users": {},
+  "teams": {},
+  "metadata": {
+    "createdAt": "2023-01-01T00:00:00Z",
+    "updatedAt": "2023-01-01T00:00:00Z",
+    "version": "1.0.0",
+    "auditTrail": []
+  }
+}
+```
+
+### Update Full Configuration
+
+Updates the complete configuration.
+
+```http
+PUT /api/configuration
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+**Request Body:**
+```json
+{
+  "version": "1.0.0",
+  "global": { ... },
+  "repositories": { ... },
+  "roles": { ... },
+  "users": { ... },
+  "teams": { ... }
+}
+```
+
+**Response:**
+```json
+{
+  "success": true,
+  "message": "Configuration updated successfully"
+}
+```
+
+## Global Configuration
+
+### Get Global Configuration
+
+```http
+GET /api/configuration/global
+```
+
+### Update Global Configuration
+
+```http
+PUT /api/configuration/global
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+**Request Body:**
+```json
+{
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio"],
+      "allowlist": ["environment_*", "list_*"],
+      "timeout": 120,
+      "enabled": true
+    }
+  },
+  "ui": {
+    "theme": "dark",
+    "language": "en",
+    "notifications": false
+  },
+  "security": {
+    "requireAuth": true,
+    "sessionTimeout": 7200,
+    "rateLimiting": true
+  },
+  "features": {
+    "teamSharing": true,
+    "advancedEditor": true
+  }
+}
+```
+
+## Repository Configuration
+
+### Get Repository Configuration
+
+```http
+GET /api/configuration/repository/{repository-id}
+```
+
+**Response:**
+```json
+{
+  "inherit": true,
+  "overrides": {
+    "mcpServers": {
+      "container-use": {
+        "timeout": 60
+      }
+    }
+  },
+  "environment": {
+    "maxEnvironments": 3,
+    "autoCleanup": true,
+    "cleanupDelay": 600
+  },
+  "security": {
+    "customAllowlist": ["environment_create", "environment_run_cmd"],
+    "requireApproval": true
+  }
+}
+```
+
+### Update Repository Configuration
+
+```http
+PUT /api/configuration/repository/{repository-id}
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+### Delete Repository Configuration
+
+```http
+DELETE /api/configuration/repository/{repository-id}
+X-CSRF-Token: your-csrf-token
+```
+
+## Validation and Testing
+
+### Validate Configuration
+
+Validates configuration without saving it.
+
+```http
+POST /api/configuration/validate
+Content-Type: application/json
+```
+
+**Request Body:**
+```json
+{
+  "version": "1.0.0",
+  "global": {
+    "mcpServers": {
+      "container-use": {
+        "command": "cu",
+        "args": ["stdio"],
+        "timeout": 500
+      }
+    }
+  }
+}
+```
+
+**Response:**
+```json
+{
+  "valid": false,
+  "errors": [
+    {
+      "field": "global.mcpServers.container-use.timeout",
+      "message": "Timeout must be between 1 and 300 seconds",
+      "code": "VALUE_OUT_OF_RANGE",
+      "value": 500
+    }
+  ],
+  "warnings": [
+    {
+      "field": "global.mcpServers.container-use.allowlist",
+      "message": "No allowlist specified, all tools will be available",
+      "code": "MISSING_ALLOWLIST"
+    }
+  ]
+}
+```
+
+### Test Configuration
+
+Tests configuration connectivity and functionality.
+
+```http
+POST /api/configuration/test
+Content-Type: application/json
+```
+
+**Response:**
+```json
+{
+  "validation": {
+    "valid": true,
+    "errors": [],
+    "warnings": []
+  },
+  "connectivity": {
+    "success": true,
+    "message": "Configuration test passed",
+    "details": {
+      "container-use": "OK"
+    },
+    "errors": []
+  },
+  "overall_success": true
+}
+```
+
+## User Management
+
+### List Users
+
+```http
+GET /api/users
+```
+
+**Response:**
+```json
+{
+  "users": [
+    {
+      "userId": "user1",
+      "email": "user1@example.com",
+      "name": "John Doe",
+      "roles": ["developer"],
+      "status": "active",
+      "createdAt": "2023-01-01T00:00:00Z",
+      "updatedAt": "2023-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+### Create User
+
+```http
+POST /api/users
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+**Request Body:**
+```json
+{
+  "userId": "user2",
+  "email": "user2@example.com",
+  "name": "Jane Smith",
+  "roles": ["viewer"],
+  "status": "active"
+}
+```
+
+### Get User
+
+```http
+GET /api/users/{user-id}
+```
+
+### Update User
+
+```http
+PUT /api/users/{user-id}
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+### Delete User
+
+```http
+DELETE /api/users/{user-id}
+X-CSRF-Token: your-csrf-token
+```
+
+## Role Management
+
+### List Roles
+
+```http
+GET /api/roles
+```
+
+**Response:**
+```json
+{
+  "roles": [
+    {
+      "id": "admin",
+      "name": "Administrator",
+      "description": "Full system access",
+      "permissions": [
+        {
+          "id": "config.global.read",
+          "name": "Read Global Configuration",
+          "description": "View global configuration settings",
+          "resource": "configuration",
+          "actions": ["read"]
+        }
+      ],
+      "isSystem": true,
+      "createdAt": "2023-01-01T00:00:00Z",
+      "updatedAt": "2023-01-01T00:00:00Z"
+    }
+  ]
+}
+```
+
+### Create Role
+
+```http
+POST /api/roles
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+**Request Body:**
+```json
+{
+  "id": "custom-role",
+  "name": "Custom Role",
+  "description": "Custom role description",
+  "permissions": [
+    {
+      "id": "config.repository.read",
+      "name": "Read Repository Configuration",
+      "description": "View repository configurations",
+      "resource": "repository",
+      "actions": ["read"]
+    }
+  ]
+}
+```
+
+### Get Role
+
+```http
+GET /api/roles/{role-id}
+```
+
+### Update Role
+
+```http
+PUT /api/roles/{role-id}
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+### Delete Role
+
+```http
+DELETE /api/roles/{role-id}
+X-CSRF-Token: your-csrf-token
+```
+
+## Team Management
+
+### List Teams
+
+```http
+GET /api/teams
+```
+
+### Create Team
+
+```http
+POST /api/teams
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+**Request Body:**
+```json
+{
+  "id": "team1",
+  "name": "Development Team",
+  "description": "Main development team",
+  "members": ["user1", "user2"],
+  "settings": {
+    "sharedRepositories": ["repo1", "repo2"],
+    "defaultRole": "developer",
+    "allowOverrides": true
+  }
+}
+```
+
+### Get Team
+
+```http
+GET /api/teams/{team-id}
+```
+
+### Update Team
+
+```http
+PUT /api/teams/{team-id}
+Content-Type: application/json
+X-CSRF-Token: your-csrf-token
+```
+
+### Delete Team
+
+```http
+DELETE /api/teams/{team-id}
+X-CSRF-Token: your-csrf-token
+```
+
+## Audit and Monitoring
+
+### Get Audit Log
+
+```http
+GET /api/audit?limit=50&offset=0&action=configuration.update
+```
+
+**Query Parameters:**
+- `limit`: Number of entries to return (default: 50, max: 100)
+- `offset`: Number of entries to skip (default: 0)
+- `action`: Filter by action type
+- `userId`: Filter by user ID
+- `resource`: Filter by resource type
+- `from`: Start date (ISO 8601 format)
+- `to`: End date (ISO 8601 format)
+
+**Response:**
+```json
+{
+  "entries": [
+    {
+      "id": "audit_1234567890",
+      "timestamp": "2023-01-01T12:00:00Z",
+      "userId": "admin",
+      "action": "configuration.global.update",
+      "resource": "global",
+      "changes": [
+        {
+          "path": "global.mcpServers.container-use.timeout",
+          "oldValue": 120,
+          "newValue": 180,
+          "operation": "update"
+        }
+      ],
+      "metadata": {
+        "ip": "192.168.1.100",
+        "userAgent": "Mozilla/5.0..."
+      }
+    }
+  ],
+  "total": 1,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+### Export Audit Log
+
+```http
+GET /api/audit/export?format=json&from=2023-01-01&to=2023-12-31
+```
+
+**Query Parameters:**
+- `format`: Export format (`json`, `csv`)
+- `from`: Start date
+- `to`: End date
+- `userId`: Filter by user
+- `action`: Filter by action
+
+## System Information
+
+### Health Check
+
+```http
+GET /api/health
+```
+
+**Response:**
+```json
+{
+  "status": "healthy",
+  "timestamp": "2023-01-01T12:00:00Z",
+  "version": "1.0.0",
+  "services": {
+    "configuration_store": "healthy",
+    "authentication": "healthy"
+  }
+}
+```
+
+### Version Information
+
+```http
+GET /api/version
+```
+
+**Response:**
+```json
+{
+  "version": "1.0.0",
+  "api_version": "1.0.0",
+  "build_time": "2023-01-01T12:00:00Z"
+}
+```
+
+### Security Status
+
+```http
+GET /api/security/status
+```
+
+**Response:**
+```json
+{
+  "security_features": {
+    "rate_limiting": true,
+    "csrf_protection": true,
+    "content_type_check": true,
+    "security_headers": true,
+    "input_sanitization": true
+  },
+  "rate_limit_config": {
+    "requests_per_minute": 60,
+    "burst_size": 10
+  },
+  "request_limits": {
+    "max_body_size": 1048576
+  },
+  "csrf_config": {
+    "token_expiry_hours": 1
+  },
+  "timestamp": "2023-01-01T12:00:00Z"
+}
+```
+
+### Get Permissions
+
+```http
+GET /api/permissions
+```
+
+**Response:**
+```json
+{
+  "permissions": [
+    {
+      "id": "config.global.read",
+      "name": "Read Global Configuration",
+      "description": "View global configuration settings",
+      "resource": "configuration",
+      "actions": ["read"]
+    },
+    {
+      "id": "config.global.write",
+      "name": "Write Global Configuration",
+      "description": "Modify global configuration settings", 
+      "resource": "configuration",
+      "actions": ["write", "update"]
+    }
+  ]
+}
+```
+
+## Error Handling
+
+All API endpoints return structured error responses:
+
+### Error Response Format
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Configuration validation failed",
+    "details": {
+      "field": "global.mcpServers.container-use.timeout",
+      "reason": "Value out of range"
+    },
+    "suggestions": [
+      "Set timeout between 1 and 300 seconds",
+      "Check the configuration schema documentation"
+    ]
+  }
+}
+```
+
+### HTTP Status Codes
+
+- `200 OK`: Successful GET request
+- `201 Created`: Successful POST request
+- `204 No Content`: Successful DELETE request
+- `400 Bad Request`: Invalid request or validation error
+- `401 Unauthorized`: Authentication required
+- `403 Forbidden`: Insufficient permissions or invalid CSRF token
+- `404 Not Found`: Resource not found
+- `409 Conflict`: Resource conflict (e.g., duplicate ID)
+- `413 Payload Too Large`: Request body too large
+- `415 Unsupported Media Type`: Invalid Content-Type
+- `429 Too Many Requests`: Rate limit exceeded
+- `500 Internal Server Error`: Server error
+
+### Common Error Codes
+
+- `VALIDATION_ERROR`: Configuration validation failed
+- `AUTHENTICATION_REQUIRED`: Authentication token missing or invalid
+- `INSUFFICIENT_PERMISSIONS`: User lacks required permissions
+- `INVALID_CSRF_TOKEN`: CSRF token missing or invalid
+- `RATE_LIMIT_EXCEEDED`: Too many requests
+- `RESOURCE_NOT_FOUND`: Requested resource doesn't exist
+- `DUPLICATE_RESOURCE`: Resource with same ID already exists
+- `CONFIGURATION_ERROR`: Configuration file system error
+
+## Rate Limiting
+
+The API implements rate limiting with the following defaults:
+
+- **Requests per minute**: 60
+- **Burst size**: 10
+- **Rate limit headers**: Included in responses
+
+Rate limit headers:
+```
+X-RateLimit-Limit: 60
+X-RateLimit-Remaining: 59
+X-RateLimit-Reset: 1609459200
+```
+
+When rate limited:
+```json
+{
+  "error": {
+    "code": "RATE_LIMIT_EXCEEDED",
+    "message": "Too many requests",
+    "details": {
+      "limit": 60,
+      "window": "1 minute",
+      "retry_after": 60
+    }
+  }
+}
+```
+
+## SDK and Client Libraries
+
+### JavaScript/TypeScript
+
+```typescript
+import { ConfigurationAPI } from '@container-use/config-api';
+
+const client = new ConfigurationAPI({
+  baseURL: 'http://localhost:8080/api',
+  authToken: 'your-auth-token'
+});
+
+// Get configuration
+const config = await client.getConfiguration();
+
+// Update global configuration
+await client.updateGlobalConfiguration({
+  mcpServers: {
+    'container-use': {
+      command: 'cu',
+      args: ['stdio'],
+      timeout: 120
+    }
+  }
+});
+```
+
+### Python
+
+```python
+from container_use import ConfigurationAPI
+
+client = ConfigurationAPI(
+    base_url='http://localhost:8080/api',
+    auth_token='your-auth-token'
+)
+
+# Get configuration
+config = client.get_configuration()
+
+# Update global configuration
+client.update_global_configuration({
+    'mcpServers': {
+        'container-use': {
+            'command': 'cu',
+            'args': ['stdio'],
+            'timeout': 120
+        }
+    }
+})
+```
+
+### Go
+
+```go
+package main
+
+import (
+    "github.com/container-use/config-api-go"
+)
+
+func main() {
+    client := configapi.NewClient(&configapi.Config{
+        BaseURL:   "http://localhost:8080/api",
+        AuthToken: "your-auth-token",
+    })
+
+    // Get configuration
+    config, err := client.GetConfiguration()
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    // Update global configuration
+    err = client.UpdateGlobalConfiguration(&configapi.GlobalConfiguration{
+        MCPServers: map[string]*configapi.MCPServerConfig{
+            "container-use": {
+                Command: "cu",
+                Args:    []string{"stdio"},
+                Timeout: 120,
+            },
+        },
+    })
+}
+```
+
+## Examples
+
+### Complete Configuration Example
+
+```bash
+#!/bin/bash
+
+# Get CSRF token
+CSRF_TOKEN=$(curl -s -X GET http://localhost:8080/api/csrf-token \
+  -H "Authorization: Bearer $AUTH_TOKEN" | jq -r '.token')
+
+# Update global configuration
+curl -X PUT http://localhost:8080/api/configuration/global \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF_TOKEN" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -d '{
+    "mcpServers": {
+      "container-use": {
+        "command": "cu",
+        "args": ["stdio"],
+        "allowlist": ["environment_*", "list_*"],
+        "timeout": 120,
+        "enabled": true
+      }
+    },
+    "ui": {
+      "theme": "dark",
+      "language": "en",
+      "notifications": true,
+      "autoSave": true,
+      "saveDelay": 3
+    },
+    "security": {
+      "requireAuth": true,
+      "sessionTimeout": 7200,
+      "maxConcurrentUsers": 50,
+      "rateLimiting": true,
+      "auditLogging": true
+    },
+    "features": {
+      "teamSharing": true,
+      "advancedEditor": true,
+      "realTimeUpdates": true,
+      "configurationImport": true,
+      "configurationExport": true
+    }
+  }'
+```
+
+### Repository Configuration Example
+
+```bash
+# Create repository-specific configuration
+curl -X PUT http://localhost:8080/api/configuration/repository/my-project \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF_TOKEN" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -d '{
+    "inherit": true,
+    "overrides": {
+      "mcpServers": {
+        "container-use": {
+          "timeout": 60,
+          "allowlist": ["environment_create", "environment_run_cmd", "environment_file_*"]
+        }
+      }
+    },
+    "environment": {
+      "maxEnvironments": 3,
+      "autoCleanup": true,
+      "cleanupDelay": 900,
+      "isolationLevel": "high"
+    },
+    "security": {
+      "requireApproval": true,
+      "customAllowlist": ["specific_tool_*"]
+    }
+  }'
+```
+
+### User and Role Management Example
+
+```bash
+# Create a custom role
+curl -X POST http://localhost:8080/api/roles \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF_TOKEN" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -d '{
+    "id": "team-lead",
+    "name": "Team Lead",
+    "description": "Team lead with repository management permissions",
+    "permissions": [
+      {
+        "id": "config.repository.read",
+        "name": "Read Repository Configuration",
+        "description": "View repository configurations",
+        "resource": "repository",
+        "actions": ["read"]
+      },
+      {
+        "id": "config.repository.write",
+        "name": "Write Repository Configuration",
+        "description": "Modify repository configurations",
+        "resource": "repository",
+        "actions": ["write", "update"]
+      }
+    ]
+  }'
+
+# Create a user with the custom role
+curl -X POST http://localhost:8080/api/users \
+  -H "Content-Type: application/json" \
+  -H "X-CSRF-Token: $CSRF_TOKEN" \
+  -H "Authorization: Bearer $AUTH_TOKEN" \
+  -d '{
+    "userId": "john.doe",
+    "email": "john.doe@company.com",
+    "name": "John Doe",
+    "roles": ["team-lead"],
+    "status": "active"
+  }'
+```
