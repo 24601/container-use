@@ -338,8 +338,89 @@ func (store *ConfigurationStore) loadConfiguration() error {
 		}
 	}
 
-	// Load roles, users, teams, and metadata similarly...
-	// (Implementation details omitted for brevity)
+	// Load roles
+	rolesDir := filepath.Join(store.configDir, "roles")
+	if _, err := os.Stat(rolesDir); err == nil {
+		files, err := os.ReadDir(rolesDir)
+		if err != nil {
+			return fmt.Errorf("failed to read roles directory: %w", err)
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file.Name(), ".json") {
+				continue
+			}
+			roleID := strings.TrimSuffix(file.Name(), ".json")
+			data, err := os.ReadFile(filepath.Join(rolesDir, file.Name()))
+			if err != nil {
+				continue
+			}
+			var role ConfigRole
+			if err := json.Unmarshal(data, &role); err != nil {
+				continue
+			}
+			store.roles[roleID] = &role
+		}
+	}
+
+	// Load users
+	usersDir := filepath.Join(store.configDir, "users")
+	if _, err := os.Stat(usersDir); err == nil {
+		files, err := os.ReadDir(usersDir)
+		if err != nil {
+			return fmt.Errorf("failed to read users directory: %w", err)
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file.Name(), ".json") {
+				continue
+			}
+			userID := strings.TrimSuffix(file.Name(), ".json")
+			data, err := os.ReadFile(filepath.Join(usersDir, file.Name()))
+			if err != nil {
+				continue
+			}
+			var user UserAssignment
+			if err := json.Unmarshal(data, &user); err != nil {
+				continue
+			}
+			store.users[userID] = &user
+		}
+	}
+
+	// Load teams
+	teamsDir := filepath.Join(store.configDir, "teams")
+	if _, err := os.Stat(teamsDir); err == nil {
+		files, err := os.ReadDir(teamsDir)
+		if err != nil {
+			return fmt.Errorf("failed to read teams directory: %w", err)
+		}
+		for _, file := range files {
+			if !strings.HasSuffix(file.Name(), ".json") {
+				continue
+			}
+			teamID := strings.TrimSuffix(file.Name(), ".json")
+			data, err := os.ReadFile(filepath.Join(teamsDir, file.Name()))
+			if err != nil {
+				continue
+			}
+			var team Team
+			if err := json.Unmarshal(data, &team); err != nil {
+				continue
+			}
+			store.teams[teamID] = &team
+		}
+	}
+
+	// Load metadata
+	metadataPath := filepath.Join(store.configDir, "metadata.json")
+	if _, err := os.Stat(metadataPath); err == nil {
+		data, err := os.ReadFile(metadataPath)
+		if err != nil {
+			return fmt.Errorf("failed to read metadata: %w", err)
+		}
+		if err := json.Unmarshal(data, &store.metadata); err != nil {
+			return fmt.Errorf("failed to parse metadata: %w", err)
+		}
+	}
 
 	return nil
 }
@@ -375,8 +456,65 @@ func (store *ConfigurationStore) saveConfiguration() error {
 		os.WriteFile(repoPath, data, 0644)
 	}
 
-	// Save roles, users, teams, and metadata...
-	// (Implementation details omitted for brevity)
+	// Save roles
+	rolesDir := filepath.Join(store.configDir, "roles")
+	if err := os.MkdirAll(rolesDir, 0755); err != nil {
+		return fmt.Errorf("failed to create roles directory: %w", err)
+	}
+	for roleID, role := range store.roles {
+		data, err := json.MarshalIndent(role, "", "  ")
+		if err != nil {
+			continue
+		}
+		rolePath := filepath.Join(rolesDir, roleID+".json")
+		if err := os.WriteFile(rolePath, data, 0644); err != nil {
+			return fmt.Errorf("failed to save role %s: %w", roleID, err)
+		}
+	}
+
+	// Save users
+	usersDir := filepath.Join(store.configDir, "users")
+	if err := os.MkdirAll(usersDir, 0755); err != nil {
+		return fmt.Errorf("failed to create users directory: %w", err)
+	}
+	for userID, user := range store.users {
+		data, err := json.MarshalIndent(user, "", "  ")
+		if err != nil {
+			continue
+		}
+		userPath := filepath.Join(usersDir, userID+".json")
+		if err := os.WriteFile(userPath, data, 0644); err != nil {
+			return fmt.Errorf("failed to save user %s: %w", userID, err)
+		}
+	}
+
+	// Save teams
+	teamsDir := filepath.Join(store.configDir, "teams")
+	if err := os.MkdirAll(teamsDir, 0755); err != nil {
+		return fmt.Errorf("failed to create teams directory: %w", err)
+	}
+	for teamID, team := range store.teams {
+		data, err := json.MarshalIndent(team, "", "  ")
+		if err != nil {
+			continue
+		}
+		teamPath := filepath.Join(teamsDir, teamID+".json")
+		if err := os.WriteFile(teamPath, data, 0644); err != nil {
+			return fmt.Errorf("failed to save team %s: %w", teamID, err)
+		}
+	}
+
+	// Save metadata
+	if store.metadata != nil {
+		data, err := json.MarshalIndent(store.metadata, "", "  ")
+		if err != nil {
+			return fmt.Errorf("failed to marshal metadata: %w", err)
+		}
+		metadataPath := filepath.Join(store.configDir, "metadata.json")
+		if err := os.WriteFile(metadataPath, data, 0644); err != nil {
+			return fmt.Errorf("failed to save metadata: %w", err)
+		}
+	}
 
 	return nil
 }
