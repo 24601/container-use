@@ -390,6 +390,21 @@ func (sl *StructuredLogger) LogAudit(ctx context.Context, operation string, deta
 	)
 }
 
+// LogWarning logs warning events with structured context
+func (sl *StructuredLogger) LogWarning(ctx context.Context, operation string, details map[string]interface{}) {
+	requestID := GetRequestID(ctx)
+
+	sl.logger.WarnContext(ctx, "Warning event",
+		"request_id", requestID,
+		"timestamp", time.Now().UTC().Format(time.RFC3339),
+		"component", "validation",
+		"operation", operation,
+		"service_name", sl.serviceName,
+		"service_version", sl.version,
+		"details", details,
+	)
+}
+
 var globalStructuredLogger *StructuredLogger
 
 // InitializeStructuredLogging initializes the global structured logger

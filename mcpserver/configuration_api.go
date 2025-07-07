@@ -260,6 +260,7 @@ func (api *ConfigurationAPI) RegisterRoutes(router *mux.Router) {
 	router.HandleFunc("/api/configuration/repository/{id}", api.handleUpdateRepositoryConfiguration).Methods("PUT")
 	router.HandleFunc("/api/configuration/repository/{id}", api.handleDeleteRepositoryConfiguration).Methods("DELETE")
 	router.HandleFunc("/api/configuration/test", api.handleTestConfiguration).Methods("POST")
+	router.HandleFunc("/api/configuration/validate", api.handleValidateConfiguration).Methods("POST")
 
 	// Role management endpoints
 	router.HandleFunc("/api/roles", api.handleGetRoles).Methods("GET")
@@ -906,51 +907,41 @@ func (api *ConfigurationAPI) handleUpdateGlobalConfiguration(w http.ResponseWrit
 
 // Helper methods
 func (api *ConfigurationAPI) validateConfiguration(config *Configuration) error {
-	// Implement comprehensive validation logic
-	if config.Version == "" {
-		return fmt.Errorf("version is required")
+	validator := NewConfigurationValidator(true) // Use strict mode
+	result := validator.ValidateConfiguration(config)
+
+	if !result.Valid {
+		// Create a comprehensive error message
+		var errorMessages []string
+		for _, err := range result.Errors {
+			errorMessages = append(errorMessages, fmt.Sprintf("%s: %s", err.Field, err.Message))
+		}
+		return fmt.Errorf("configuration validation failed: %s", strings.Join(errorMessages, "; "))
 	}
 
-	if config.Global != nil {
-		if err := api.validateGlobalConfiguration(config.Global); err != nil {
-			return fmt.Errorf("invalid global configuration: %w", err)
+	// Log warnings if any
+	if len(result.Warnings) > 0 {
+		for _, warning := range result.Warnings {
+			api.structuredLogger.LogWarning(context.Background(), "config_validation_warning", map[string]interface{}{
+				"field":   warning.Field,
+				"message": warning.Message,
+				"code":    warning.Code,
+				"value":   warning.Value,
+			})
 		}
 	}
-
-	// Validate repositories, roles, users, teams...
 
 	return nil
 }
 
 func (api *ConfigurationAPI) validateGlobalConfiguration(config *GlobalConfiguration) error {
-	// Validate MCP servers
-	if config.MCPServers != nil {
-		for name, server := range config.MCPServers {
-			if server.Command == "" {
-				return fmt.Errorf("MCP server %s: command is required", name)
-			}
-			if server.Timeout <= 0 {
-				return fmt.Errorf("MCP server %s: timeout must be positive", name)
-			}
-		}
+	// Create a minimal configuration for validation
+	fullConfig := &Configuration{
+		Version: "1.0.0", // Use a default version for validation
+		Global:  config,
 	}
 
-	// Validate UI preferences
-	if config.UI != nil {
-		validThemes := []string{"light", "dark", "auto"}
-		themeValid := false
-		for _, theme := range validThemes {
-			if config.UI.Theme == theme {
-				themeValid = true
-				break
-			}
-		}
-		if !themeValid {
-			return fmt.Errorf("invalid theme: %s", config.UI.Theme)
-		}
-	}
-
-	return nil
+	return api.validateConfiguration(fullConfig)
 }
 
 func (api *ConfigurationAPI) recordAuditEntry(userID, action, resource string, metadata map[string]interface{}) {
@@ -977,6 +968,47 @@ func (api *ConfigurationAPI) recordAuditEntry(userID, action, resource string, m
 	})
 }
 
+// POST /api/configuration/validate
+func (api *ConfigurationAPI) handleValidateConfiguration(w http.ResponseWriter, r *http.Request) {
+	var config Configuration
+	if err := json.NewDecoder(r.Body).Decode(&config); err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"valid": false,
+			"errors": []ConfigValidationError{
+				{
+					Field:   "root",
+					Message: fmt.Sprintf("Invalid JSON format: %v", err),
+					Code:    "INVALID_JSON",
+				},
+			},
+		})
+		return
+	}
+
+	// Validate the configuration
+	validator := NewConfigurationValidator(true)
+	result := validator.ValidateConfiguration(&config)
+
+	// Log the validation attempt
+	userID := r.Context().Value("userID").(string)
+	api.structuredLogger.LogRequest(r.Context(), "config_validation", map[string]interface{}{
+		"user_id":       userID,
+		"valid":         result.Valid,
+		"error_count":   len(result.Errors),
+		"warning_count": len(result.Warnings),
+	})
+
+	w.Header().Set("Content-Type", "application/json")
+	if result.Valid {
+		w.WriteHeader(http.StatusOK)
+	} else {
+		w.WriteHeader(http.StatusBadRequest)
+	}
+	json.NewEncoder(w).Encode(result)
+}
+
 // POST /api/configuration/test
 func (api *ConfigurationAPI) handleTestConfiguration(w http.ResponseWriter, r *http.Request) {
 	var config Configuration
@@ -985,11 +1017,27 @@ func (api *ConfigurationAPI) handleTestConfiguration(w http.ResponseWriter, r *h
 		return
 	}
 
-	// Test the configuration
-	result := api.testConfiguration(&config)
+	// First validate the configuration
+	validator := NewConfigurationValidator(true)
+	validationResult := validator.ValidateConfiguration(&config)
+
+	// Then test the configuration
+	testResult := api.testConfiguration(&config)
+
+	// Combine validation and test results
+	combinedResult := map[string]interface{}{
+		"validation":      validationResult,
+		"connectivity":    testResult,
+		"overall_success": validationResult.Valid && testResult.Success,
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(result)
+	if validationResult.Valid && testResult.Success {
+		w.WriteHeader(http.StatusOK)
+	} else {
+		w.WriteHeader(http.StatusBadRequest)
+	}
+	json.NewEncoder(w).Encode(combinedResult)
 }
 
 // TestResult represents configuration test results
