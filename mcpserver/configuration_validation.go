@@ -207,10 +207,150 @@ func (v *ConfigurationValidator) validateAllowlist(allowlist []string, prefix st
 
 // isValidWildcardPattern validates wildcard patterns
 func (v *ConfigurationValidator) isValidWildcardPattern(pattern string) bool {
-	// Simple validation - wildcard should not be in the middle of a word
-	// and should follow reasonable patterns
+	// Handle empty pattern
+	if strings.TrimSpace(pattern) == "" {
+		return false
+	}
+
+	// Special case: single wildcard "*" is allowed and matches anything
+	if pattern == "*" {
+		return true
+	}
+
+	// Check for double wildcards (not supported)
 	if strings.Contains(pattern, "**") {
-		return false // Double wildcards not supported
+		return false
+	}
+
+	// Check for control characters first
+	for _, char := range pattern {
+		if char < 32 || char == 127 {
+			return false
+		}
+	}
+
+	// Check for excessively long patterns (potential DoS)
+	if len(pattern) > 256 {
+		return false
+	}
+
+	// Check for dangerous patterns first - exact matches
+	dangerousPatterns := []string{
+		".*",   // Regex-style wildcards
+		"..*",  // Hidden file patterns that could be risky
+		"*.*",  // Too broad file matching
+		"*/*",  // Path traversal-like patterns
+		"*\\*", // Windows path separators
+		"*;*",  // Command injection separators
+		"*|*",  // Pipe separators
+		"*&*",  // Command chaining
+		"*$*",  // Variable expansion
+		"*`*",  // Command substitution
+		"*(*",  // Function calls
+		"*)*",  // Function calls
+		"*[*",  // Bracket expressions
+		"*]*",  // Bracket expressions
+		"*{*",  // Brace expressions
+		"*}*",  // Brace expressions
+	}
+
+	for _, dangerous := range dangerousPatterns {
+		if pattern == dangerous {
+			return false
+		}
+	}
+
+	// Check for additional dangerous characters anywhere in the pattern
+	dangerousChars := []string{";", "|", "&", "$", "`", "(", ")", "[", "]", "{", "}", "\\", "../", "~"}
+	for _, dangerousChar := range dangerousChars {
+		if strings.Contains(pattern, dangerousChar) {
+			return false
+		}
+	}
+
+	// Check for problematic URL schemes and patterns
+	problematicSubstrings := []string{"javascript:", "data:", "file://", "<script", "${", "$(", "/etc/", "/bin/", "/usr/"}
+	for _, substring := range problematicSubstrings {
+		if strings.Contains(pattern, substring) {
+			return false
+		}
+	}
+
+	// Check for wildcards in invalid positions
+	// Split on wildcards to analyze segments
+	segments := strings.Split(pattern, "*")
+
+	// If we have exactly 2 segments, we have 1 wildcard
+	if len(segments) == 2 {
+		before := segments[0]
+		after := segments[1]
+
+		// Check if single wildcard is properly positioned
+		if before != "" && after != "" {
+			// Wildcard in middle - check for proper separation
+			lastChar := before[len(before)-1]
+			firstChar := after[0]
+
+			validSeparators := []byte{'_', '-', '.', ':'}
+			hasValidSeparation := false
+
+			for _, sep := range validSeparators {
+				if lastChar == sep || firstChar == sep {
+					hasValidSeparation = true
+					break
+				}
+			}
+
+			if !hasValidSeparation {
+				return false
+			}
+		}
+	} else if len(segments) > 2 {
+		// Multiple wildcards - stricter validation
+		for i := 0; i < len(segments)-1; i++ {
+			currentSeg := segments[i]
+			nextSeg := segments[i+1]
+
+			// Check if wildcard is properly separated
+			if currentSeg != "" && nextSeg != "" {
+				// Both segments exist, check if they end/start with valid separators
+				lastChar := currentSeg[len(currentSeg)-1]
+				firstChar := nextSeg[0]
+
+				validSeparators := []byte{'_', '-', '.', ':'}
+				currentEndsWithSep := false
+				nextStartsWithSep := false
+
+				for _, sep := range validSeparators {
+					if lastChar == sep {
+						currentEndsWithSep = true
+					}
+					if firstChar == sep {
+						nextStartsWithSep = true
+					}
+				}
+
+				// At least one side should have a separator
+				if !currentEndsWithSep && !nextStartsWithSep {
+					return false
+				}
+			}
+		}
+	}
+
+	// Additional validation for common MCP tool patterns
+	// Allow patterns like "mcp__toolname__*", "environment_*", "cu_*"
+	if strings.Contains(pattern, "__") {
+		// MCP-style patterns should follow specific format
+		if !strings.HasPrefix(pattern, "mcp__") {
+			// Check if it's a valid internal separator pattern
+			parts := strings.Split(pattern, "__")
+			for _, part := range parts {
+				if part == "" || strings.TrimSpace(part) == "" {
+					return false // Empty parts not allowed
+				}
+			}
+		}
 	}
 
 	return true
