@@ -67,6 +67,7 @@ type SecureAuditEntry struct {
 	Metadata       map[string]interface{} `json:"metadata"`
 	StorageVersion string                 `json:"storage_version"`
 	HashChain      string                 `json:"hash_chain,omitempty"`
+	SequenceNumber int64                  `json:"sequence_number"`
 }
 
 // AuditLogFile represents a secure audit log file with integrity verification
@@ -151,6 +152,12 @@ func (sas *SecureAuditStorage) StoreAuditEvent(ctx context.Context, event interf
 	// Create signature for integrity verification
 	signature := sas.signData(eventData)
 
+	// Get hash chain and sequence number from previous entry
+	hashChain, sequenceNumber, err := sas.calculateHashChain(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to calculate hash chain: %w", err)
+	}
+
 	// Create secure audit entry
 	secureEntry := SecureAuditEntry{
 		ID:             entryID,
@@ -159,6 +166,8 @@ func (sas *SecureAuditStorage) StoreAuditEvent(ctx context.Context, event interf
 		EncryptedData:  encryptedData,
 		Signature:      signature,
 		StorageVersion: "1.0.0",
+		HashChain:      hashChain,
+		SequenceNumber: sequenceNumber,
 		Metadata: map[string]interface{}{
 			"encrypted_at": time.Now().UTC(),
 			"key_version":  "1",
@@ -573,6 +582,234 @@ func (sas *SecureAuditStorage) logAccessDenied(ctx context.Context, principal, o
 	})
 }
 
+// calculateHashChain calculates the hash chain for the next audit entry
+func (sas *SecureAuditStorage) calculateHashChain(ctx context.Context) (string, int64, error) {
+	logFile, err := sas.loadLogFile()
+	if err != nil {
+		// If no log file exists yet, this is the first entry
+		if os.IsNotExist(err) {
+			return "", 1, nil // First entry has empty hash chain and sequence 1
+		}
+		return "", 0, err
+	}
+
+	// If no entries exist yet, this is the first entry
+	if len(logFile.Entries) == 0 {
+		return "", 1, nil
+	}
+
+	// Get the last entry to calculate hash chain
+	lastEntry := logFile.Entries[len(logFile.Entries)-1]
+
+	// Calculate hash of the previous entry for chain integrity
+	previousEntryData, err := json.Marshal(lastEntry)
+	if err != nil {
+		return "", 0, fmt.Errorf("failed to marshal previous entry: %w", err)
+	}
+
+	hash := sha256.Sum256(previousEntryData)
+	hashChain := hex.EncodeToString(hash[:])
+
+	// Sequence number is previous + 1
+	sequenceNumber := lastEntry.SequenceNumber + 1
+
+	return hashChain, sequenceNumber, nil
+}
+
+// VerifyHashChainIntegrity verifies the integrity of the hash chain
+func (sas *SecureAuditStorage) VerifyHashChainIntegrity(ctx context.Context, userCtx *AuthContext) (*HashChainIntegrityReport, error) {
+	if !sas.checkAnalyzePermission(userCtx) {
+		sas.logAccessDenied(ctx, userCtx.Principal, "verify_hash_chain_integrity")
+		return nil, fmt.Errorf("access denied: insufficient permissions to analyze audit logs")
+	}
+
+	sas.mu.RLock()
+	defer sas.mu.RUnlock()
+
+	logFile, err := sas.loadLogFile()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load audit log file: %w", err)
+	}
+
+	report := &HashChainIntegrityReport{
+		VerifiedAt:       time.Now().UTC(),
+		VerifiedBy:       userCtx.Principal,
+		TotalEntries:     len(logFile.Entries),
+		ChainIntact:      true,
+		BrokenChainLinks: []string{},
+		Issues:           []string{},
+	}
+
+	if len(logFile.Entries) == 0 {
+		return report, nil // Empty log file is valid
+	}
+
+	// Verify first entry has no hash chain (or empty hash chain)
+	firstEntry := logFile.Entries[0]
+	if firstEntry.HashChain != "" {
+		report.ChainIntact = false
+		report.Issues = append(report.Issues, "First entry should have empty hash chain")
+	}
+
+	if firstEntry.SequenceNumber != 1 {
+		report.ChainIntact = false
+		report.Issues = append(report.Issues, fmt.Sprintf("First entry should have sequence number 1, got %d", firstEntry.SequenceNumber))
+	}
+
+	// Verify hash chain for subsequent entries
+	for i := 1; i < len(logFile.Entries); i++ {
+		currentEntry := logFile.Entries[i]
+		previousEntry := logFile.Entries[i-1]
+
+		// Calculate expected hash chain
+		previousEntryData, err := json.Marshal(previousEntry)
+		if err != nil {
+			report.ChainIntact = false
+			report.Issues = append(report.Issues, fmt.Sprintf("Failed to marshal entry %s: %v", previousEntry.ID, err))
+			continue
+		}
+
+		hash := sha256.Sum256(previousEntryData)
+		expectedHashChain := hex.EncodeToString(hash[:])
+
+		// Verify hash chain
+		if currentEntry.HashChain != expectedHashChain {
+			report.ChainIntact = false
+			report.BrokenChainLinks = append(report.BrokenChainLinks, currentEntry.ID)
+			report.Issues = append(report.Issues, fmt.Sprintf("Entry %s has broken hash chain", currentEntry.ID))
+		}
+
+		// Verify sequence number
+		expectedSequence := previousEntry.SequenceNumber + 1
+		if currentEntry.SequenceNumber != expectedSequence {
+			report.ChainIntact = false
+			report.Issues = append(report.Issues, fmt.Sprintf("Entry %s has incorrect sequence number: expected %d, got %d",
+				currentEntry.ID, expectedSequence, currentEntry.SequenceNumber))
+		}
+
+		// Verify timestamp ordering (entries should be chronological)
+		if currentEntry.Timestamp.Before(previousEntry.Timestamp) {
+			report.ChainIntact = false
+			report.Issues = append(report.Issues, fmt.Sprintf("Entry %s has timestamp earlier than previous entry", currentEntry.ID))
+		}
+	}
+
+	report.ValidChainLinks = report.TotalEntries - len(report.BrokenChainLinks)
+
+	// Log the integrity verification
+	sas.structuredLogger.LogAudit(ctx, "hash_chain_integrity_verified", map[string]interface{}{
+		"verified_by":        userCtx.Principal,
+		"total_entries":      report.TotalEntries,
+		"valid_chain_links":  report.ValidChainLinks,
+		"broken_chain_links": len(report.BrokenChainLinks),
+		"chain_intact":       report.ChainIntact,
+	})
+
+	return report, nil
+}
+
+// DetectTampering performs comprehensive tamper detection
+func (sas *SecureAuditStorage) DetectTampering(ctx context.Context, userCtx *AuthContext) (*TamperDetectionReport, error) {
+	if !sas.checkAnalyzePermission(userCtx) {
+		sas.logAccessDenied(ctx, userCtx.Principal, "detect_tampering")
+		return nil, fmt.Errorf("access denied: insufficient permissions to analyze audit logs")
+	}
+
+	report := &TamperDetectionReport{
+		VerifiedAt:          time.Now().UTC(),
+		VerifiedBy:          userCtx.Principal,
+		TamperingDetected:   false,
+		TamperingIndicators: []string{},
+		SeverityLevel:       "none",
+		RecommendedActions:  []string{},
+	}
+
+	// 1. Verify basic log integrity
+	integrityReport, err := sas.VerifyLogIntegrity(ctx, userCtx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify log integrity: %w", err)
+	}
+
+	if !integrityReport.IntegrityValid {
+		report.TamperingDetected = true
+		report.SeverityLevel = "high"
+		report.TamperingIndicators = append(report.TamperingIndicators,
+			fmt.Sprintf("Log integrity compromised: %d corrupted entries", integrityReport.CorruptedEntries))
+		report.RecommendedActions = append(report.RecommendedActions, "Investigate corrupted audit entries")
+	}
+
+	// 2. Verify hash chain integrity
+	hashChainReport, err := sas.VerifyHashChainIntegrity(ctx, userCtx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify hash chain integrity: %w", err)
+	}
+
+	if !hashChainReport.ChainIntact {
+		report.TamperingDetected = true
+		if report.SeverityLevel == "none" {
+			report.SeverityLevel = "critical"
+		}
+		report.TamperingIndicators = append(report.TamperingIndicators,
+			fmt.Sprintf("Hash chain compromised: %d broken links", len(hashChainReport.BrokenChainLinks)))
+		report.RecommendedActions = append(report.RecommendedActions, "Investigate hash chain tampering")
+	}
+
+	// 3. Verify file-level integrity
+	if err := sas.verifyFileIntegrity(ctx); err != nil {
+		report.TamperingDetected = true
+		if report.SeverityLevel == "none" {
+			report.SeverityLevel = "high"
+		}
+		report.TamperingIndicators = append(report.TamperingIndicators, fmt.Sprintf("File integrity compromised: %v", err))
+		report.RecommendedActions = append(report.RecommendedActions, "Check for file system tampering")
+	}
+
+	// Set final recommendations based on severity
+	if report.TamperingDetected {
+		report.RecommendedActions = append(report.RecommendedActions,
+			"Immediately investigate potential security incident",
+			"Review access logs for unauthorized access",
+			"Consider restoring from backup if tampering is confirmed")
+	}
+
+	// Log the tamper detection results
+	sas.structuredLogger.LogAudit(ctx, "tamper_detection_completed", map[string]interface{}{
+		"verified_by":           userCtx.Principal,
+		"tampering_detected":    report.TamperingDetected,
+		"severity_level":        report.SeverityLevel,
+		"indicators_count":      len(report.TamperingIndicators),
+		"recommendations_count": len(report.RecommendedActions),
+	})
+
+	return report, nil
+}
+
+// verifyFileIntegrity verifies the integrity of the audit log file
+func (sas *SecureAuditStorage) verifyFileIntegrity(ctx context.Context) error {
+	logFile, err := sas.loadLogFile()
+	if err != nil {
+		return fmt.Errorf("failed to load log file: %w", err)
+	}
+
+	// Calculate current file hash
+	storedHash := logFile.FileHash
+	logFile.FileHash = "" // Remove hash for calculation
+
+	logFileData, err := json.Marshal(logFile)
+	if err != nil {
+		return fmt.Errorf("failed to marshal log file: %w", err)
+	}
+
+	hash := sha256.Sum256(logFileData)
+	calculatedHash := hex.EncodeToString(hash[:])
+
+	if storedHash != calculatedHash {
+		return fmt.Errorf("file hash mismatch: stored=%s, calculated=%s", storedHash, calculatedHash)
+	}
+
+	return nil
+}
+
 // Support structures
 
 type AuditFilter struct {
@@ -592,6 +829,25 @@ type AuditIntegrityReport struct {
 	Issues           []string  `json:"issues"`
 }
 
+type HashChainIntegrityReport struct {
+	VerifiedAt       time.Time `json:"verified_at"`
+	VerifiedBy       string    `json:"verified_by"`
+	TotalEntries     int       `json:"total_entries"`
+	ValidChainLinks  int       `json:"valid_chain_links"`
+	BrokenChainLinks []string  `json:"broken_chain_links"`
+	ChainIntact      bool      `json:"chain_intact"`
+	Issues           []string  `json:"issues"`
+}
+
+type TamperDetectionReport struct {
+	VerifiedAt          time.Time `json:"verified_at"`
+	VerifiedBy          string    `json:"verified_by"`
+	TamperingDetected   bool      `json:"tampering_detected"`
+	SeverityLevel       string    `json:"severity_level"` // "none", "low", "medium", "high", "critical"
+	TamperingIndicators []string  `json:"tampering_indicators"`
+	RecommendedActions  []string  `json:"recommended_actions"`
+}
+
 // generateAuditEntryID generates a unique ID for an audit entry
 func generateAuditEntryID() string {
 	timestamp := time.Now().UnixNano()
@@ -605,21 +861,18 @@ var globalSecureAuditStorage *SecureAuditStorage
 
 // InitializeSecureAuditStorage initializes the global secure audit storage with proper keys
 func InitializeSecureAuditStorage(storagePath string) error {
-	// Generate secure keys for encryption and signing
-	// In production, these should be loaded from a secure key management system
-	encryptionKey := make([]byte, 32) // AES-256 requires 32 bytes
-	signingKey := make([]byte, 32)    // HMAC-SHA256 key
-
-	// Generate random keys - in production, use proper key management
-	if _, err := rand.Read(encryptionKey); err != nil {
-		return fmt.Errorf("failed to generate encryption key: %w", err)
+	// Load keys from secure key management system
+	keyManager, err := NewAuditKeyManager()
+	if err != nil {
+		return fmt.Errorf("failed to initialize key manager: %w", err)
 	}
-	if _, err := rand.Read(signingKey); err != nil {
-		return fmt.Errorf("failed to generate signing key: %w", err)
+
+	encryptionKey, signingKey, err := keyManager.LoadKeys()
+	if err != nil {
+		return fmt.Errorf("failed to load encryption keys: %w", err)
 	}
 
 	// Initialize secure audit storage
-	var err error
 	globalSecureAuditStorage, err = NewSecureAuditStorage(storagePath, encryptionKey, signingKey)
 	if err != nil {
 		return fmt.Errorf("failed to initialize secure audit storage: %w", err)
