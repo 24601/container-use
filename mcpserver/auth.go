@@ -673,7 +673,7 @@ func (am *AuthManager) AuthorizeCapability(authCtx *AuthContext, operation strin
 	}
 
 	// Log authorization decision for audit
-	if am.config.Capabilities.EnableAuditLogging {
+	if am.config.Capabilities != nil && am.config.Capabilities.EnableAuditLogging {
 		if hasCapability {
 			slog.Info("Authorization granted",
 				"principal", authCtx.Principal,
