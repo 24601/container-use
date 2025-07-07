@@ -597,8 +597,8 @@
             "dependencies": [
               3
             ],
-            "details": "Use mock environments for each tool.",
-            "status": "pending",
+            "details": "Use mock environments for each tool.\n<info added on 2025-07-07T16:00:31.631Z>\nIntegration testing with supported tools has been completed successfully. Created comprehensive integration test file allowlist_integration_test.go with tests covering all MCP server environment tools, MCP-prefixed tool identifiers, CLI command identifiers, wildcard pattern configurations, mixed server configurations, environment variables and security settings, and invalid configurations. Additional tests validate JSON schema alignment, wildcard pattern matching, and integration with existing test case files, including conversion from Amp schema to Configuration schema format. All tests are passing, covering 11 server configuration scenarios, 4 wildcard pattern scenarios, and 6 file-based integration tests, ensuring the allowlisting system works seamlessly with all Container Use tools and supports proper security validation and wildcard pattern support.\n</info added on 2025-07-07T16:00:31.631Z>",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1287,7 +1287,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T15:36:13.653Z",
+      "updated": "2025-07-07T16:00:41.545Z",
       "description": "Tasks for master context"
     }
   }
