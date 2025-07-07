@@ -654,15 +654,6 @@ func findInString(s, substr string) bool {
 	return false
 }
 
-func containsString(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
-}
-
 func matchesPattern(pattern, tool string) bool {
 	if pattern == "*" {
 		return true
