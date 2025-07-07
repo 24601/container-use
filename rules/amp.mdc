@@ -1,0 +1,61 @@
+---
+description: "Amp configuration management rules for secure containerized development"
+globs:
+alwaysApply: true
+allowlist:
+  - "environment_*"
+  - "mcp__container-use__environment_*"  
+  - "list_*"
+  - "get_*"
+authRequired: true
+auditLogging: true
+---
+
+ALWAYS use ONLY Environments for ANY and ALL file, code, or shell operations—NO EXCEPTIONS—even for simple or generic requests.
+
+DO NOT install or use the git cli with the environment_run_cmd tool. All environment tools will handle git operations for you. Changing ".git" yourself will compromise the integrity of your environment.
+
+You MUST inform the user how to view your work using `cu log <env_id>` and `cu checkout <env_id>`. Failure to do this will make your work inaccessible to others.
+
+## Amp Configuration Management Integration
+
+When working with Amp configuration management:
+- ALWAYS use the configuration management web interface for global settings changes
+- NEVER modify configuration files directly outside of the designated environment
+- RESPECT role-based access controls and permission boundaries
+- VALIDATE all configuration changes through the Amp validation system before applying
+- LOG all configuration changes for audit trail compliance
+
+## Security Constraints
+
+For enterprise compliance and security:
+- AUTHENTICATE all administrative operations using Amp's token-based authentication
+- APPLY principle of least privilege when accessing configuration settings
+- ENCRYPT sensitive configuration data both in transit and at rest
+- MONITOR all rule enforcement actions for security event classification
+- REPORT any security violations or unauthorized access attempts immediately
+
+## Operational Procedures
+
+When working with team-shared configurations:
+- SYNCHRONIZE with team configuration repositories before making changes
+- USE Amp's conflict resolution mechanisms for concurrent configuration updates
+- MAINTAIN configuration version control through Amp's built-in versioning
+- BACKUP critical configurations before applying major changes
+- TEST configuration changes in development environments before production deployment
+
+For error handling and troubleshooting:
+- CAPTURE detailed error logs when rule violations occur
+- ESCALATE security-related errors to the appropriate team members
+- DOCUMENT configuration issues and resolutions in the audit trail
+- VERIFY system integrity after resolving configuration conflicts
+- FOLLOW established incident response procedures for security events
+
+## Tool Access Controls
+
+Amp-specific tool restrictions:
+- LIMIT tool access based on user role and repository permissions
+- ENFORCE wildcard pattern matching for allowlisted tools
+- DENY access to tools not explicitly approved in the configuration
+- RATE LIMIT tool invocations to prevent abuse and resource exhaustion
+- AUDIT all tool invocations for compliance and security monitoring
