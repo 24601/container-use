@@ -1,0 +1,148 @@
+# Staging Environment Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-server-config-staging
+  namespace: mcp-staging
+data:
+  # MCP Server Configuration
+  MCP_TRANSPORT: "http"
+  MCP_LOG_LEVEL: "debug"
+  MCP_AUTH_ENABLED: "true"
+  MCP_OAUTH2_ENABLED: "false"
+  MCP_TLS_ENABLED: "true"
+  MCP_PORT: "8080"
+  MCP_MAX_CONNECTIONS: "100"
+  MCP_TIMEOUT: "30s"
+  
+  # Protocol Configuration
+  MCP_PROTOCOL_VERSION: "2025-06-18"
+  MCP_FALLBACK_VERSION: "2024-11-05"
+  
+  # Monitoring Configuration
+  MCP_METRICS_ENABLED: "true"
+  MCP_METRICS_PORT: "9090"
+  MCP_HEALTH_CHECK_INTERVAL: "10s"
+  
+  # Security Configuration
+  MCP_RATE_LIMIT_ENABLED: "true"
+  MCP_RATE_LIMIT_REQUESTS: "100"
+  MCP_RATE_LIMIT_WINDOW: "1m"
+  
+  # Cache Configuration
+  MCP_CACHE_ENABLED: "true"
+  MCP_CACHE_TTL: "5m"
+  
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server-staging
+  namespace: mcp-staging
+  labels:
+    app: mcp-server
+    environment: staging
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: mcp-server
+      environment: staging
+  template:
+    metadata:
+      labels:
+        app: mcp-server
+        environment: staging
+    spec:
+      containers:
+      - name: mcp-server
+        image: ghcr.io/dagger/container-use/mcp-server:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9090
+          name: metrics
+        envFrom:
+        - configMapRef:
+            name: mcp-server-config-staging
+        - secretRef:
+            name: mcp-server-secrets-staging
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "64Mi"
+            cpu: "50m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65534
+          capabilities:
+            drop:
+            - ALL
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server-service-staging
+  namespace: mcp-staging
+  labels:
+    app: mcp-server
+    environment: staging
+spec:
+  selector:
+    app: mcp-server
+    environment: staging
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcp-server-ingress-staging
+  namespace: mcp-staging
+  labels:
+    app: mcp-server
+    environment: staging
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+  - hosts:
+    - mcp-staging.container-use.dev
+    secretName: mcp-server-tls-staging
+  rules:
+  - host: mcp-staging.container-use.dev
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mcp-server-service-staging
+            port:
+              number: 80

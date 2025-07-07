@@ -1,0 +1,196 @@
+# Production Environment Configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mcp-server-config-production
+  namespace: mcp-production
+data:
+  # MCP Server Configuration
+  MCP_TRANSPORT: "http"
+  MCP_LOG_LEVEL: "info"
+  MCP_AUTH_ENABLED: "true"
+  MCP_OAUTH2_ENABLED: "true"
+  MCP_TLS_ENABLED: "true"
+  MCP_PORT: "8080"
+  MCP_MAX_CONNECTIONS: "1000"
+  MCP_TIMEOUT: "30s"
+  
+  # Protocol Configuration
+  MCP_PROTOCOL_VERSION: "2025-06-18"
+  MCP_FALLBACK_VERSION: "2024-11-05"
+  
+  # Monitoring Configuration
+  MCP_METRICS_ENABLED: "true"
+  MCP_METRICS_PORT: "9090"
+  MCP_HEALTH_CHECK_INTERVAL: "30s"
+  
+  # Security Configuration
+  MCP_RATE_LIMIT_ENABLED: "true"
+  MCP_RATE_LIMIT_REQUESTS: "1000"
+  MCP_RATE_LIMIT_WINDOW: "1m"
+  
+  # Cache Configuration
+  MCP_CACHE_ENABLED: "true"
+  MCP_CACHE_TTL: "10m"
+  
+  # Performance Configuration
+  MCP_CONNECTION_POOL_SIZE: "50"
+  MCP_WORKER_POOL_SIZE: "20"
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mcp-server-production
+  namespace: mcp-production
+  labels:
+    app: mcp-server
+    environment: production
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: mcp-server
+      environment: production
+  template:
+    metadata:
+      labels:
+        app: mcp-server
+        environment: production
+    spec:
+      containers:
+      - name: mcp-server
+        image: ghcr.io/dagger/container-use/mcp-server:latest
+        ports:
+        - containerPort: 8080
+          name: http
+        - containerPort: 9090
+          name: metrics
+        envFrom:
+        - configMapRef:
+            name: mcp-server-config-production
+        - secretRef:
+            name: mcp-server-secrets-production
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 10
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65534
+          capabilities:
+            drop:
+            - ALL
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - mcp-server
+              topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mcp-server-service-production
+  namespace: mcp-production
+  labels:
+    app: mcp-server
+    environment: production
+spec:
+  selector:
+    app: mcp-server
+    environment: production
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8080
+  - name: metrics
+    port: 9090
+    targetPort: 9090
+  type: ClusterIP
+
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mcp-server-ingress-production
+  namespace: mcp-production
+  labels:
+    app: mcp-server
+    environment: production
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/use-regex: "true"
+    nginx.ingress.kubernetes.io/rate-limit: "1000"
+    nginx.ingress.kubernetes.io/rate-limit-window: "1m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+  - hosts:
+    - mcp.container-use.dev
+    secretName: mcp-server-tls-production
+  rules:
+  - host: mcp.container-use.dev
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: mcp-server-service-production
+            port:
+              number: 80
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mcp-server-pdb-production
+  namespace: mcp-production
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: mcp-server
+      environment: production

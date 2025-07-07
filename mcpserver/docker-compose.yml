@@ -1,0 +1,94 @@
+version: '3.8'
+
+services:
+  mcp-server:
+    build:
+      context: ..
+      dockerfile: mcpserver/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - MCP_TRANSPORT=http
+      - MCP_LOG_LEVEL=debug
+      - MCP_AUTH_ENABLED=true
+      - MCP_API_KEY=${MCP_API_KEY:-development-key}
+      - MCP_OAUTH2_ENABLED=false
+      - MCP_TLS_ENABLED=false
+    volumes:
+      - ./config:/config:ro
+      - ./logs:/logs
+    healthcheck:
+      test: ["CMD", "/mcp-server", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - mcp-network
+
+  mcp-server-stdio:
+    build:
+      context: ..
+      dockerfile: mcpserver/Dockerfile
+    environment:
+      - MCP_TRANSPORT=stdio
+      - MCP_LOG_LEVEL=debug
+      - MCP_AUTH_ENABLED=false
+    volumes:
+      - ./config:/config:ro
+      - ./logs:/logs
+    command: ["serve", "--transport=stdio"]
+    stdin_open: true
+    tty: true
+    networks:
+      - mcp-network
+
+  # Redis for session storage and caching (optional)
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - mcp-network
+
+  # Monitoring stack (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - mcp-network
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    networks:
+      - mcp-network
+
+networks:
+  mcp-network:
+    driver: bridge
+
+volumes:
+  redis-data:
+  prometheus-data:
+  grafana-data:
