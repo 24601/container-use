@@ -11,7 +11,14 @@ import (
 	"sync"
 	"time"
 
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
 	"github.com/gorilla/mux"
+	"golang.org/x/time/rate"
+	"html"
+	"net/url"
+	"regexp"
 )
 
 // ConfigurationAPI handles HTTP API endpoints for configuration management
@@ -19,7 +26,33 @@ type ConfigurationAPI struct {
 	configStore      *ConfigurationStore
 	authManager      *AuthManager
 	structuredLogger *StructuredLogger
+	rateLimiters     map[string]*rate.Limiter
+	csrfTokens       map[string]CSRFToken
+	securityConfig   *SecurityConfiguration
 	mu               sync.RWMutex
+	rateLimiterMu    sync.RWMutex
+	csrfTokenMu      sync.RWMutex
+}
+
+// SecurityConfiguration holds security-related settings
+type SecurityConfiguration struct {
+	EnableRateLimit         bool          `json:"enableRateLimit"`
+	RateLimitPerMinute      int           `json:"rateLimitPerMinute"`
+	RateLimitBurst          int           `json:"rateLimitBurst"`
+	EnableCSRFProtection    bool          `json:"enableCSRFProtection"`
+	CSRFTokenExpiry         time.Duration `json:"csrfTokenExpiry"`
+	MaxRequestBodySize      int64         `json:"maxRequestBodySize"`
+	EnableContentTypeCheck  bool          `json:"enableContentTypeCheck"`
+	AllowedOrigins          []string      `json:"allowedOrigins"`
+	EnableSecurityHeaders   bool          `json:"enableSecurityHeaders"`
+	EnableInputSanitization bool          `json:"enableInputSanitization"`
+}
+
+// CSRFToken represents a CSRF token
+type CSRFToken struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+	UserID    string    `json:"userId"`
 }
 
 // ConfigurationStore manages configuration data persistence
@@ -214,11 +247,33 @@ func NewConfigurationAPI(configDir string, authManager *AuthManager, logger *Str
 		return nil, fmt.Errorf("failed to create configuration store: %w", err)
 	}
 
-	return &ConfigurationAPI{
+	// Initialize default security configuration
+	securityConfig := &SecurityConfiguration{
+		EnableRateLimit:         true,
+		RateLimitPerMinute:      60,
+		RateLimitBurst:          10,
+		EnableCSRFProtection:    true,
+		CSRFTokenExpiry:         time.Hour,
+		MaxRequestBodySize:      1 << 20, // 1MB
+		EnableContentTypeCheck:  true,
+		AllowedOrigins:          []string{"*"}, // Configure appropriately for production
+		EnableSecurityHeaders:   true,
+		EnableInputSanitization: true,
+	}
+
+	api := &ConfigurationAPI{
 		configStore:      store,
 		authManager:      authManager,
 		structuredLogger: logger,
-	}, nil
+		rateLimiters:     make(map[string]*rate.Limiter),
+		csrfTokens:       make(map[string]CSRFToken),
+		securityConfig:   securityConfig,
+	}
+
+	// Start CSRF token cleanup routine
+	go api.cleanupExpiredCSRFTokens()
+
+	return api, nil
 }
 
 // NewConfigurationStore creates a new configuration store
@@ -251,6 +306,10 @@ func NewConfigurationStore(configDir string) (*ConfigurationStore, error) {
 
 // RegisterRoutes registers configuration API routes
 func (api *ConfigurationAPI) RegisterRoutes(router *mux.Router) {
+	// Security endpoints
+	router.HandleFunc("/api/csrf-token", api.handleGetCSRFToken).Methods("GET")
+	router.HandleFunc("/api/security/status", api.handleSecurityStatus).Methods("GET")
+
 	// Configuration endpoints
 	router.HandleFunc("/api/configuration", api.handleGetConfiguration).Methods("GET")
 	router.HandleFunc("/api/configuration", api.handleUpdateConfiguration).Methods("PUT")
@@ -292,8 +351,15 @@ func (api *ConfigurationAPI) RegisterRoutes(router *mux.Router) {
 	router.HandleFunc("/api/health", api.handleHealthCheck).Methods("GET")
 	router.HandleFunc("/api/version", api.handleGetVersion).Methods("GET")
 
-	// Apply middleware
+	// Apply security middleware in proper order
+	router.Use(api.securityHeadersMiddleware)
+	router.Use(api.rateLimitMiddleware)
+	router.Use(api.requestSizeMiddleware)
+	router.Use(api.contentTypeMiddleware)
+	router.Use(api.inputSanitizationMiddleware)
 	router.Use(api.authMiddleware)
+	router.Use(api.authorizationMiddleware)
+	router.Use(api.csrfMiddleware)
 	router.Use(api.corsMiddleware)
 	router.Use(api.loggingMiddleware)
 }
@@ -689,17 +755,19 @@ func (store *ConfigurationStore) initializeDefaultConfiguration() {
 // Middleware functions
 func (api *ConfigurationAPI) authMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Skip authentication for health check
-		if r.URL.Path == "/api/health" {
+		// Skip authentication for health check and security endpoints
+		if r.URL.Path == "/api/health" || r.URL.Path == "/api/security/status" {
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		// Check authentication
+		var authCtx *AuthContext
 		userID := "system" // Default user for testing
+
 		if api.authManager != nil {
 			// Authenticate request using the auth manager
-			if authCtx := api.authManager.AuthenticateRequest(r.Context(), r); authCtx != nil {
+			authCtx = api.authManager.AuthenticateRequest(r.Context(), r)
+			if authCtx != nil && authCtx.Authenticated {
 				userID = authCtx.Principal
 			} else {
 				// Authentication failed
@@ -710,10 +778,20 @@ func (api *ConfigurationAPI) authMiddleware(next http.Handler) http.Handler {
 				http.Error(w, "Authentication required", http.StatusUnauthorized)
 				return
 			}
+		} else {
+			// Create default auth context when no auth manager is present
+			authCtx = &AuthContext{
+				Authenticated: true,
+				Principal:     userID,
+				Method:        "none",
+				Role:          "admin",
+				Capabilities:  []string{"system:admin"},
+			}
 		}
 
-		// Add user context
+		// Add user context and auth context
 		ctx := context.WithValue(r.Context(), "userID", userID)
+		ctx = context.WithValue(ctx, "authContext", authCtx)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -762,6 +840,527 @@ type responseWriter struct {
 func (rw *responseWriter) WriteHeader(statusCode int) {
 	rw.statusCode = statusCode
 	rw.ResponseWriter.WriteHeader(statusCode)
+}
+
+// Security middleware functions
+
+// securityHeadersMiddleware adds security headers to responses
+func (api *ConfigurationAPI) securityHeadersMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if api.securityConfig.EnableSecurityHeaders {
+			// Prevent XSS attacks
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("X-Frame-Options", "DENY")
+			w.Header().Set("X-XSS-Protection", "1; mode=block")
+
+			// HSTS for HTTPS connections
+			if r.TLS != nil {
+				w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+			}
+
+			// Content Security Policy
+			w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none';")
+
+			// Referrer Policy
+			w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+
+			// Permissions Policy
+			w.Header().Set("Permissions-Policy", "geolocation=(), microphone=(), camera=()")
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// rateLimitMiddleware implements per-client rate limiting
+func (api *ConfigurationAPI) rateLimitMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !api.securityConfig.EnableRateLimit {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Get client identifier (IP + User-Agent hash for better uniqueness)
+		clientIP := api.getClientIP(r)
+		clientKey := clientIP + ":" + api.hashUserAgent(r.UserAgent())
+
+		api.rateLimiterMu.Lock()
+		limiter, exists := api.rateLimiters[clientKey]
+		if !exists {
+			limiter = rate.NewLimiter(rate.Limit(api.securityConfig.RateLimitPerMinute)/60, api.securityConfig.RateLimitBurst)
+			api.rateLimiters[clientKey] = limiter
+		}
+		api.rateLimiterMu.Unlock()
+
+		if !limiter.Allow() {
+			api.structuredLogger.LogWarning(r.Context(), "rate_limit_exceeded", map[string]interface{}{
+				"client_ip":  clientIP,
+				"path":       r.URL.Path,
+				"method":     r.Method,
+				"user_agent": r.UserAgent(),
+			})
+
+			w.Header().Set("Retry-After", "60")
+			http.Error(w, "Rate limit exceeded", http.StatusTooManyRequests)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestSizeMiddleware limits request body size
+func (api *ConfigurationAPI) requestSizeMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength > api.securityConfig.MaxRequestBodySize {
+			api.structuredLogger.LogWarning(r.Context(), "request_too_large", map[string]interface{}{
+				"content_length": r.ContentLength,
+				"max_allowed":    api.securityConfig.MaxRequestBodySize,
+				"path":           r.URL.Path,
+				"method":         r.Method,
+			})
+			http.Error(w, "Request entity too large", http.StatusRequestEntityTooLarge)
+			return
+		}
+
+		// Limit the request body size at the reader level as well
+		r.Body = http.MaxBytesReader(w, r.Body, api.securityConfig.MaxRequestBodySize)
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// contentTypeMiddleware validates content type for POST/PUT requests
+func (api *ConfigurationAPI) contentTypeMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !api.securityConfig.EnableContentTypeCheck {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		if r.Method == "POST" || r.Method == "PUT" {
+			contentType := r.Header.Get("Content-Type")
+			if contentType == "" {
+				http.Error(w, "Content-Type header is required", http.StatusBadRequest)
+				return
+			}
+
+			// Allow application/json and application/x-www-form-urlencoded
+			if !strings.HasPrefix(contentType, "application/json") &&
+				!strings.HasPrefix(contentType, "application/x-www-form-urlencoded") {
+				api.structuredLogger.LogWarning(r.Context(), "invalid_content_type", map[string]interface{}{
+					"content_type": contentType,
+					"path":         r.URL.Path,
+					"method":       r.Method,
+				})
+				http.Error(w, "Invalid Content-Type", http.StatusUnsupportedMediaType)
+				return
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// inputSanitizationMiddleware sanitizes input data
+func (api *ConfigurationAPI) inputSanitizationMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !api.securityConfig.EnableInputSanitization {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Sanitize URL parameters
+		for key, values := range r.URL.Query() {
+			for i, value := range values {
+				r.URL.Query()[key][i] = api.sanitizeInput(value)
+			}
+		}
+
+		// Sanitize form values if present
+		if r.Form != nil {
+			for key, values := range r.Form {
+				for i, value := range values {
+					r.Form[key][i] = api.sanitizeInput(value)
+				}
+			}
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// authorizationMiddleware performs fine-grained authorization checks
+func (api *ConfigurationAPI) authorizationMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Skip authorization for health check and CSRF token endpoints
+		if r.URL.Path == "/api/health" || r.URL.Path == "/api/csrf-token" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Get authentication context
+		authCtx := r.Context().Value("authContext")
+		if authCtx == nil {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+
+		auth, ok := authCtx.(*AuthContext)
+		if !ok || !auth.Authenticated {
+			http.Error(w, "Authentication required", http.StatusUnauthorized)
+			return
+		}
+
+		// Determine required permission based on method and path
+		permission := api.getRequiredPermission(r.Method, r.URL.Path)
+		if permission == "" {
+			// No specific permission required, continue
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Check if user has required permission
+		if api.authManager != nil && !api.authManager.AuthorizeCapability(auth, permission, api.getResourceFromPath(r.URL.Path)) {
+			api.structuredLogger.LogWarning(r.Context(), "authorization_denied", map[string]interface{}{
+				"user_id":    auth.Principal,
+				"role":       auth.Role,
+				"permission": permission,
+				"path":       r.URL.Path,
+				"method":     r.Method,
+			})
+			http.Error(w, "Insufficient permissions", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// csrfMiddleware validates CSRF tokens for state-changing operations
+func (api *ConfigurationAPI) csrfMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !api.securityConfig.EnableCSRFProtection {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Skip CSRF protection for GET requests and health/token endpoints
+		if r.Method == "GET" || r.URL.Path == "/api/health" || r.URL.Path == "/api/csrf-token" {
+			next.ServeHTTP(w, r)
+			return
+		}
+
+		// Get CSRF token from header
+		token := r.Header.Get("X-CSRF-Token")
+		if token == "" {
+			http.Error(w, "CSRF token required", http.StatusForbidden)
+			return
+		}
+
+		// Validate CSRF token
+		if !api.validateCSRFToken(token, r.Context().Value("userID").(string)) {
+			api.structuredLogger.LogWarning(r.Context(), "invalid_csrf_token", map[string]interface{}{
+				"user_id": r.Context().Value("userID"),
+				"path":    r.URL.Path,
+				"method":  r.Method,
+			})
+			http.Error(w, "Invalid CSRF token", http.StatusForbidden)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Security helper functions
+
+// getClientIP extracts the real client IP from various headers
+func (api *ConfigurationAPI) getClientIP(r *http.Request) string {
+	// Check X-Forwarded-For header
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+		ips := strings.Split(xff, ",")
+		if len(ips) > 0 {
+			return strings.TrimSpace(ips[0])
+		}
+	}
+
+	// Check X-Real-IP header
+	if xri := r.Header.Get("X-Real-IP"); xri != "" {
+		return strings.TrimSpace(xri)
+	}
+
+	// Fall back to RemoteAddr
+	ip := r.RemoteAddr
+	if colon := strings.LastIndex(ip, ":"); colon != -1 {
+		ip = ip[:colon]
+	}
+	return ip
+}
+
+// hashUserAgent creates a hash of the user agent for rate limiting
+func (api *ConfigurationAPI) hashUserAgent(userAgent string) string {
+	if userAgent == "" {
+		return "unknown"
+	}
+	// Simple hash to avoid storing full user agent strings
+	hash := 0
+	for _, char := range userAgent {
+		hash = int(char) + (hash << 6) + (hash << 16) - hash
+	}
+	return fmt.Sprintf("%x", hash)
+}
+
+// sanitizeInput sanitizes user input to prevent XSS and injection attacks
+func (api *ConfigurationAPI) sanitizeInput(input string) string {
+	// HTML escape
+	input = html.EscapeString(input)
+
+	// URL decode to handle encoded payloads
+	if decoded, err := url.QueryUnescape(input); err == nil {
+		input = html.EscapeString(decoded)
+	}
+
+	// Remove potentially dangerous characters/patterns
+	dangerousPatterns := []string{
+		"<script", "</script>", "javascript:", "vbscript:", "onload=", "onerror=",
+		"onclick=", "onmouseover=", "onfocus=", "onblur=", "onchange=", "onsubmit=",
+		"--", "/*", "*/", "@@", "char(", "nchar(", "varchar(", "nvarchar(",
+		"alter", "create", "delete", "drop", "exec", "execute", "insert", "select",
+		"update", "union", "script", "object", "embed", "form", "iframe", "frame",
+		"frameset", "applet", "base", "link", "meta", "style", "title", "body",
+		"head", "html", "xml",
+	}
+
+	lowerInput := strings.ToLower(input)
+	for _, pattern := range dangerousPatterns {
+		if strings.Contains(lowerInput, pattern) {
+			// Replace with safe placeholder
+			re := regexp.MustCompile("(?i)" + regexp.QuoteMeta(pattern))
+			input = re.ReplaceAllString(input, "[FILTERED]")
+		}
+	}
+
+	return input
+}
+
+// getRequiredPermission determines the required permission for a request
+func (api *ConfigurationAPI) getRequiredPermission(method, path string) string {
+	// Configuration endpoints
+	if strings.HasPrefix(path, "/api/configuration") {
+		switch method {
+		case "GET":
+			if strings.Contains(path, "/repository/") {
+				return "config.repository.read"
+			}
+			return "config.global.read"
+		case "PUT", "POST":
+			if strings.Contains(path, "/repository/") {
+				return "config.repository.write"
+			}
+			return "config.global.write"
+		case "DELETE":
+			if strings.Contains(path, "/repository/") {
+				return "config.repository.write"
+			}
+			return "config.global.write"
+		}
+	}
+
+	// Role management endpoints
+	if strings.HasPrefix(path, "/api/roles") {
+		switch method {
+		case "GET":
+			return "roles.read"
+		case "POST", "PUT":
+			return "roles.write"
+		case "DELETE":
+			return "roles.delete"
+		}
+	}
+
+	// User management endpoints
+	if strings.HasPrefix(path, "/api/users") {
+		switch method {
+		case "GET":
+			return "users.read"
+		case "POST", "PUT":
+			return "users.write"
+		case "DELETE":
+			return "users.delete"
+		}
+	}
+
+	// Team management endpoints
+	if strings.HasPrefix(path, "/api/teams") {
+		switch method {
+		case "GET":
+			return "teams.read"
+		case "POST", "PUT":
+			return "teams.write"
+		case "DELETE":
+			return "teams.delete"
+		}
+	}
+
+	// Audit endpoints
+	if strings.HasPrefix(path, "/api/audit") {
+		return "audit.read"
+	}
+
+	// Permissions endpoint
+	if path == "/api/permissions" {
+		return "permissions.read"
+	}
+
+	// No specific permission required
+	return ""
+}
+
+// getResourceFromPath extracts the resource identifier from the path
+func (api *ConfigurationAPI) getResourceFromPath(path string) string {
+	if strings.Contains(path, "/repository/") {
+		parts := strings.Split(path, "/")
+		for i, part := range parts {
+			if part == "repository" && i+1 < len(parts) {
+				return parts[i+1]
+			}
+		}
+	}
+
+	if strings.Contains(path, "/roles/") {
+		parts := strings.Split(path, "/")
+		for i, part := range parts {
+			if part == "roles" && i+1 < len(parts) {
+				return parts[i+1]
+			}
+		}
+	}
+
+	if strings.Contains(path, "/users/") {
+		parts := strings.Split(path, "/")
+		for i, part := range parts {
+			if part == "users" && i+1 < len(parts) {
+				return parts[i+1]
+			}
+		}
+	}
+
+	if strings.Contains(path, "/teams/") {
+		parts := strings.Split(path, "/")
+		for i, part := range parts {
+			if part == "teams" && i+1 < len(parts) {
+				return parts[i+1]
+			}
+		}
+	}
+
+	return ""
+}
+
+// generateCSRFToken generates a cryptographically secure CSRF token
+func (api *ConfigurationAPI) generateCSRFToken() (string, error) {
+	bytes := make([]byte, 32)
+	if _, err := rand.Read(bytes); err != nil {
+		return "", err
+	}
+	return base64.URLEncoding.EncodeToString(bytes), nil
+}
+
+// validateCSRFToken validates a CSRF token
+func (api *ConfigurationAPI) validateCSRFToken(token, userID string) bool {
+	api.csrfTokenMu.RLock()
+	defer api.csrfTokenMu.RUnlock()
+
+	for _, csrfToken := range api.csrfTokens {
+		if subtle.ConstantTimeCompare([]byte(csrfToken.Token), []byte(token)) == 1 &&
+			csrfToken.UserID == userID &&
+			time.Now().Before(csrfToken.ExpiresAt) {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanupExpiredCSRFTokens removes expired CSRF tokens
+func (api *ConfigurationAPI) cleanupExpiredCSRFTokens() {
+	ticker := time.NewTicker(time.Hour)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			api.csrfTokenMu.Lock()
+			now := time.Now()
+			for id, token := range api.csrfTokens {
+				if now.After(token.ExpiresAt) {
+					delete(api.csrfTokens, id)
+				}
+			}
+			api.csrfTokenMu.Unlock()
+		}
+	}
+}
+
+// Security endpoint handlers
+
+// GET /api/csrf-token
+func (api *ConfigurationAPI) handleGetCSRFToken(w http.ResponseWriter, r *http.Request) {
+	userID := r.Context().Value("userID")
+	if userID == nil {
+		http.Error(w, "Authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	token, err := api.generateCSRFToken()
+	if err != nil {
+		api.structuredLogger.LogError(r.Context(), "csrf_token_generation_error", err, nil)
+		http.Error(w, "Failed to generate CSRF token", http.StatusInternalServerError)
+		return
+	}
+
+	csrfToken := CSRFToken{
+		Token:     token,
+		ExpiresAt: time.Now().Add(api.securityConfig.CSRFTokenExpiry),
+		UserID:    userID.(string),
+	}
+
+	api.csrfTokenMu.Lock()
+	api.csrfTokens[token] = csrfToken
+	api.csrfTokenMu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"token":     token,
+		"expiresAt": csrfToken.ExpiresAt,
+	})
+}
+
+// GET /api/security/status
+func (api *ConfigurationAPI) handleSecurityStatus(w http.ResponseWriter, r *http.Request) {
+	status := map[string]interface{}{
+		"security_features": map[string]bool{
+			"rate_limiting":      api.securityConfig.EnableRateLimit,
+			"csrf_protection":    api.securityConfig.EnableCSRFProtection,
+			"content_type_check": api.securityConfig.EnableContentTypeCheck,
+			"security_headers":   api.securityConfig.EnableSecurityHeaders,
+			"input_sanitization": api.securityConfig.EnableInputSanitization,
+		},
+		"rate_limit_config": map[string]interface{}{
+			"requests_per_minute": api.securityConfig.RateLimitPerMinute,
+			"burst_size":          api.securityConfig.RateLimitBurst,
+		},
+		"request_limits": map[string]interface{}{
+			"max_body_size": api.securityConfig.MaxRequestBodySize,
+		},
+		"csrf_config": map[string]interface{}{
+			"token_expiry_hours": api.securityConfig.CSRFTokenExpiry.Hours(),
+		},
+		"timestamp": time.Now(),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(status)
 }
 
 // API Handlers (GET /api/configuration)

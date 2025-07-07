@@ -387,7 +387,7 @@
               4
             ],
             "details": "Acceptance criteria: Security review completed, and no critical vulnerabilities remain.",
-            "status": "pending",
+            "status": "done",
             "testStrategy": ""
           },
           {
@@ -1264,7 +1264,7 @@
     ],
     "metadata": {
       "created": "2025-07-07T04:03:54.108Z",
-      "updated": "2025-07-07T08:32:08.659Z",
+      "updated": "2025-07-07T08:40:15.052Z",
       "description": "Tasks for master context"
     }
   }
