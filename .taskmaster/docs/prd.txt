@@ -1,0 +1,218 @@
+<context>
+# Overview  
+Container Use provides containerized development environments for AI coding agents through the Model Context Protocol (MCP). Amp by Sourcegraph is a new enterprise-grade AI coding assistant with advanced MCP integration capabilities that would benefit from Container Use's isolated environment features. This integration would allow Amp users to leverage containerized environments for safer, more controllable code execution while maintaining Amp's powerful context-gathering and automation capabilities.
+
+# Core Features  
+1. **Amp MCP Server Configuration**
+   - Add Amp-specific MCP server configuration support
+   - Enable seamless connection between Amp and Container Use
+   - Support Amp's dedicated MCP configuration panel integration
+
+2. **Agent Rules for Amp**
+   - Create Amp-specific agent rules following existing patterns (agent.md, cursor.mdc, etc.)
+   - Ensure rules align with Amp's security and command allowlisting features
+   - Integrate with Amp's enterprise-grade permission model
+
+3. **Documentation and Setup Guide**
+   - Add comprehensive Amp section to agent-integrations.mdx
+   - Include configuration examples for both global and project-level setup
+   - Provide troubleshooting guidance specific to Amp's features
+
+4. **Security Integration**
+   - Leverage Amp's command allowlisting with Container Use's isolation
+   - Support repository-stored security settings
+   - Enable fine-grained control over tool access
+
+# User Experience  
+**User Personas:**
+- Enterprise developers using Sourcegraph Amp for team collaboration
+- Security-conscious teams requiring controlled AI agent execution
+- Developers working on complex codebases needing isolated environments
+
+**Key User Flows:**
+1. Initial Setup: Developer configures Amp to use Container Use MCP server
+2. Environment Creation: Amp autonomously creates isolated environments via MCP
+3. Secure Execution: Commands run in containers with proper allowlisting
+4. Context Gathering: Amp uses Container Use tools to gather project context
+
+**UI/UX Considerations:**
+- Configuration should be manageable through Amp's MCP configuration panel
+- Clear visual feedback when operating in containerized environments
+- Seamless integration with existing Amp workflows
+</context>
+<PRD>
+# Technical Architecture  
+
+## System Components
+1. **MCP Server Integration**
+   - Extend existing MCP server command support (`cu stdio`)
+   - Ensure compatibility with Amp's MCP tool invocation patterns
+   - Support Amp's automated context gathering requirements
+
+2. **Configuration Management**
+   - Support for Amp's configuration format (likely JSON-based)
+   - Integration with Amp's MCP configuration panel
+   - Repository-level and global configuration options
+
+3. **Security Layer**
+   - Integration with Amp's command allowlisting system
+   - Mapping between Container Use tools and Amp's security model
+   - Audit logging for enterprise compliance
+
+## Data Models
+- Amp configuration schema for Container Use integration
+- Agent rules specific to Amp's capabilities
+- Security allowlist mappings
+
+## APIs and Integrations
+- Standard MCP protocol communication
+- Container Use tool exposure via MCP
+- Integration with Amp's context injection system
+
+## Infrastructure Requirements
+- Docker/container runtime (existing requirement)
+- Git (existing requirement)
+- Amp-compatible MCP server endpoint
+
+# Development Roadmap  
+
+## Phase 1: Core Integration (MVP)
+1. **Basic MCP Configuration Support**
+   - Add Amp configuration example to documentation
+   - Test basic `cu stdio` integration with Amp
+   - Verify tool discovery and invocation
+
+2. **Agent Rules Creation**
+   - Develop amp.md rules file based on existing patterns
+   - Test rules with Amp's context gathering
+   - Ensure compatibility with Container Use tool constraints
+
+3. **Documentation**
+   - Add Amp section to agent-integrations.mdx
+   - Include setup instructions and configuration examples
+   - Basic troubleshooting guide
+
+## Phase 2: Enhanced Security Integration
+1. **Command Allowlisting**
+   - Map Container Use tools to Amp's allowlist format
+   - Support wildcarding patterns where appropriate
+   - Repository-stored security configurations
+
+2. **Enterprise Features**
+   - Audit logging integration
+   - Team-shared configuration support
+   - Advanced permission mappings
+
+## Phase 3: Advanced Features
+1. **Automated Setup**
+   - One-click installation support (if Amp supports deeplinks)
+   - Auto-discovery of Container Use installation
+   - Configuration validation tools
+
+2. **Enhanced Context Integration**
+   - Optimize for Amp's automated context gathering
+   - Support for Amp's codebase-wide operations
+   - Integration with Amp's diagramming capabilities
+
+# Logical Dependency Chain
+1. **Foundation**
+   - Verify basic MCP protocol compatibility
+   - Establish communication between Amp and Container Use
+   - Test core tool invocation
+
+2. **Configuration & Rules**
+   - Create configuration format and examples
+   - Develop agent rules for optimal Amp behavior
+   - Test in various project contexts
+
+3. **Documentation & User Experience**
+   - Write comprehensive setup guide
+   - Create troubleshooting documentation
+   - Gather user feedback for refinement
+
+4. **Security & Enterprise**
+   - Implement security integrations
+   - Add enterprise-grade features
+   - Ensure compliance with Amp's security model
+
+# Risks and Mitigations  
+
+## Technical Challenges
+1. **MCP Protocol Variations**
+   - Risk: Amp may have unique MCP implementation details
+   - Mitigation: Thorough testing with Amp's MCP tools, collaboration with Sourcegraph team
+
+2. **Security Model Compatibility**
+   - Risk: Container Use's tool exposure may conflict with Amp's allowlisting
+   - Mitigation: Careful mapping of tools, granular permission controls
+
+3. **Configuration Complexity**
+   - Risk: Multiple configuration layers may confuse users
+   - Mitigation: Clear documentation, sensible defaults, validation tools
+
+## Implementation Risks
+1. **Limited Amp Documentation**
+   - Risk: Amp is new, documentation may be evolving
+   - Mitigation: Direct testing, community engagement, flexibility in implementation
+
+2. **Enterprise Requirements**
+   - Risk: May not fully understand enterprise security needs
+   - Mitigation: Start with MVP, gather feedback, iterate based on user needs
+
+## Resource Constraints
+1. **Testing Infrastructure**
+   - Risk: May need Amp license for thorough testing
+   - Mitigation: Reach out to Sourcegraph for developer access, use community feedback
+
+# Appendix  
+
+## Research Findings
+- Amp uses standard MCP protocol with extensions for context gathering
+- Strong focus on enterprise security and team collaboration
+- Command allowlisting is a key differentiator
+- Pre-bundled MCP servers suggest extensibility focus
+
+## Technical Specifications
+
+### Amp Configuration Format (Proposed)
+```json
+{
+  "mcpServers": {
+    "container-use": {
+      "command": "cu",
+      "args": ["stdio"],
+      "env": {},
+      "timeout": 60000,
+      "allowlist": {
+        "commands": ["*"],
+        "tools": [
+          "environment_create",
+          "environment_open",
+          "environment_update",
+          "environment_run_cmd",
+          "environment_file_*",
+          "environment_checkpoint",
+          "environment_add_service"
+        ]
+      }
+    }
+  }
+}
+```
+
+### Success Criteria
+1. Amp can discover and use all Container Use tools
+2. Security allowlisting works as expected
+3. Documentation is clear and comprehensive
+4. PR follows project conventions and standards
+5. Implementation is clean, minimal, and maintainable
+
+## PR Success Patterns (from analysis)
+1. **Clear, focused changes** - Single responsibility PRs
+2. **Comprehensive testing** - Include integration tests where applicable
+3. **Documentation first** - Update docs alongside code changes
+4. **Minimal external dependencies** - Use existing patterns and libraries
+5. **Security consciousness** - Consider security implications
+6. **Clean commit history** - Logical, atomic commits
+7. **Responsive to feedback** - Quick iteration on review comments
+</PRD>

@@ -1,0 +1,1220 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Setup Project Repository and Initial Structure",
+        "description": "Initialize the project repository with standard structure, including documentation, configuration, and code directories. Set up version control and CI/CD pipeline.",
+        "details": "Create a new repository with directories for docs, config, src, and tests. Initialize with Git. Set up GitHub Actions or similar CI/CD for automated testing and deployment. Use Node.js (v18+) or Python (3.10+) as base runtime. Include a README.md and .gitignore.",
+        "testStrategy": "Verify repository structure, CI/CD pipeline runs on push, and basic linting passes.",
+        "priority": "high",
+        "dependencies": [],
+        "status": "done",
+        "subtasks": []
+      },
+      {
+        "id": 2,
+        "title": "Implement MCP Server Integration for Amp",
+        "description": "Extend existing MCP server to support Amp-specific tool invocation and context gathering.",
+        "details": "Extend the MCP server (using JSON-RPC over stdio/HTTP) to handle Amp’s tool invocation patterns. Use Python (FastAPI v0.95+) or Node.js (Express v4.18+) for HTTP endpoints. Ensure compatibility with Amp’s automated context gathering. Implement stdio and HTTP transport as per MCP spec[1][3][5].",
+        "testStrategy": "Test tool discovery and invocation via both stdio and HTTP. Validate context gathering with Amp client.",
+        "priority": "high",
+        "dependencies": [
+          1
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define MCP Protocol Message Schema",
+            "description": "Create a file specifying the message schema for MCP protocol, including request and response formats.",
+            "dependencies": [],
+            "details": "Success is a well-documented schema file (e.g., JSON Schema or TypeScript interface) covering all message types.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Implement Stdio Protocol Handler",
+            "description": "Write a function to handle MCP protocol messages over standard input/output streams.",
+            "dependencies": [
+              1
+            ],
+            "details": "Success is a function that reads, parses, and writes MCP messages via stdio, with unit tests for message round-trip.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Implement HTTP Protocol Handler",
+            "description": "Write a function to handle MCP protocol messages over HTTP, supporting both request/response and SSE if required.",
+            "dependencies": [
+              1
+            ],
+            "details": "Success is an HTTP endpoint that accepts and responds to MCP messages, with tests for valid/invalid requests.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Protocol Dispatcher",
+            "description": "Create a function that routes incoming connections to the appropriate protocol handler (stdio or HTTP).",
+            "dependencies": [
+              2,
+              3
+            ],
+            "details": "Success is a dispatcher that selects the correct handler based on configuration or runtime detection.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Implement Tool Invocation Interface",
+            "description": "Write a function that receives tool invocation requests and executes the corresponding tool logic.",
+            "dependencies": [
+              1
+            ],
+            "details": "Success is a function that maps tool names to implementations and returns results or errors.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Integrate Tool Invocation with Protocol Handlers",
+            "description": "Connect the tool invocation interface to both stdio and HTTP protocol handlers.",
+            "dependencies": [
+              2,
+              3,
+              5
+            ],
+            "details": "Success is end-to-end invocation of tools via both protocols, verified by integration tests.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Implement Context Gathering Interface",
+            "description": "Write a function to collect and return runtime or environment context as required by the MCP protocol.",
+            "dependencies": [
+              1
+            ],
+            "details": "Success is a function that gathers context (e.g., environment variables, runtime info) and formats it per schema.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Integrate Context Gathering with Tool Invocation",
+            "description": "Modify tool invocation logic to include context data in responses or as needed by tools.",
+            "dependencies": [
+              5,
+              7
+            ],
+            "details": "Success is tool responses that include relevant context, verified by test cases.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Implement Error Handling and Reporting",
+            "description": "Write a function to catch, format, and return errors according to the MCP protocol specification.",
+            "dependencies": [
+              2,
+              3,
+              5,
+              7
+            ],
+            "details": "Success is consistent error responses for invalid input, tool failures, and protocol errors, with tests.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Setup Runtime Environment Configuration",
+            "description": "Create a configuration file or script to set up the runtime environment (dependencies, ports, env vars).",
+            "dependencies": [],
+            "details": "Success is a reproducible setup (e.g., Dockerfile, .env, or shell script) that prepares the server for execution.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 11,
+            "title": "Write Compatibility and Integration Tests",
+            "description": "Develop tests to verify protocol handling, tool invocation, context gathering, and error handling across stdio and HTTP.",
+            "dependencies": [
+              4,
+              6,
+              8,
+              9,
+              10
+            ],
+            "details": "Success is a test suite that covers all major code paths and passes in the configured environment.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 12,
+            "title": "Document Server Extension Usage and API",
+            "description": "Write documentation describing setup, protocol usage, tool invocation, context integration, and error formats.",
+            "dependencies": [
+              1,
+              4,
+              6,
+              8,
+              9,
+              10,
+              11
+            ],
+            "details": "Success is a clear, complete README or API reference covering all extension features and usage scenarios.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "Design Amp Configuration Schema",
+        "description": "Define and implement the JSON-based configuration schema for Amp integration.",
+        "details": "Design a JSON schema for Amp’s MCP server configuration, including command, args, env, timeout, and allowlist. Use JSON Schema (draft-07) for validation. Example: { \"mcpServers\": { \"container-use\": { \"command\": \"cu\", \"args\": [\"stdio\"], ... } } }.",
+        "testStrategy": "Validate schema with example configurations. Test schema validation in code.",
+        "priority": "medium",
+        "dependencies": [
+          1
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define Schema File Structure",
+            "description": "Create a new file to contain the JSON schema definition, ensuring it is named and located according to project conventions.",
+            "dependencies": [],
+            "details": "The file should be empty or contain only a basic JSON object structure, ready for schema content.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Specify Top-Level Schema Object",
+            "description": "Define the top-level JSON object in the schema file, including the schema version and root type.",
+            "dependencies": [
+              1
+            ],
+            "details": "Add keys such as '$schema' and 'type' at the root of the schema file.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Define Schema Properties",
+            "description": "List all properties expected in the data, specifying their names and types within the 'properties' object.",
+            "dependencies": [
+              2
+            ],
+            "details": "Each property should have a 'type' field (e.g., string, number, object) and be placed under the 'properties' key.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Add Required Fields",
+            "description": "Specify which properties are required by adding a 'required' array to the schema.",
+            "dependencies": [
+              3
+            ],
+            "details": "List all property names that must be present in valid data under the 'required' key.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Implement Validation Rules for Properties",
+            "description": "Add validation constraints for each property, such as value ranges, string patterns, or nested object schemas.",
+            "dependencies": [
+              4
+            ],
+            "details": "Use keywords like 'minimum', 'maximum', 'pattern', or nested 'properties' for objects as appropriate.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Create Example Configuration File",
+            "description": "Write a separate JSON file containing a sample data object that conforms to the schema.",
+            "dependencies": [
+              5
+            ],
+            "details": "The example should include all required fields and valid values for each property.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Write Schema Validation Function",
+            "description": "Implement a function in code that loads the schema and validates a given data object against it.",
+            "dependencies": [],
+            "details": "The function should return success or detailed error information based on validation outcome.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Test Schema Validation with Example Data",
+            "description": "Run the validation function using the example configuration file and verify that it passes without errors.",
+            "dependencies": [],
+            "details": "If validation fails, update the schema or example data as needed until the test passes.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "title": "Integrate Configuration Management with Amp UI",
+        "description": "Enable Amp’s MCP configuration panel to manage Container Use settings.",
+        "details": "Integrate the configuration schema with Amp’s UI. Support both global and repository-level settings. Use React (v18+) or similar for UI components if needed. Store configurations in a structured format (JSON) accessible to both UI and backend.",
+        "testStrategy": "Test UI integration by configuring and saving settings. Verify settings persistence and retrieval.",
+        "priority": "medium",
+        "dependencies": [
+          3
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Develop Button UI Component",
+            "description": "Create a reusable button component with consistent styling.",
+            "dependencies": [],
+            "details": "Use design tokens for color and typography consistency.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Implement Global Settings Support",
+            "description": "Design backend support for global settings storage and retrieval.",
+            "dependencies": [],
+            "details": "Use a database to store global settings.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Design Configuration Storage Schema",
+            "description": "Create a database schema for storing configuration data.",
+            "dependencies": [
+              2
+            ],
+            "details": "Ensure schema supports both global and repo-level settings.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Develop Form UI Component",
+            "description": "Create a reusable form component for user input.",
+            "dependencies": [
+              1
+            ],
+            "details": "Ensure form fields are accessible and responsive.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Integrate UI with Backend for Settings",
+            "description": "Connect UI components to backend for settings management.",
+            "dependencies": [
+              2,
+              4
+            ],
+            "details": "Use RESTful APIs for data exchange.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Implement Persistence for Settings",
+            "description": "Ensure settings are persisted across sessions.",
+            "dependencies": [
+              3,
+              5
+            ],
+            "details": "Use transactional database operations for reliability.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Test Persistence of Global Settings",
+            "description": "Verify that global settings are correctly persisted.",
+            "dependencies": [
+              6
+            ],
+            "details": "Use automated tests to validate persistence.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Test Persistence of Repo-Level Settings",
+            "description": "Verify that repo-level settings are correctly persisted.",
+            "dependencies": [
+              6
+            ],
+            "details": "Use automated tests to validate persistence.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Document UI Components and Backend Integration",
+            "description": "Create detailed documentation for UI components and backend integration.",
+            "dependencies": [
+              1,
+              4,
+              5
+            ],
+            "details": "Use tools like Storybook for component documentation.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Conduct User Testing for UI Components",
+            "description": "Perform user testing to validate usability of UI components.",
+            "dependencies": [
+              1,
+              4,
+              9
+            ],
+            "details": "Gather feedback to improve UI design and functionality.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "title": "Develop Amp-Specific Agent Rules",
+        "description": "Create agent rules for Amp, aligning with security and command allowlisting.",
+        "details": "Develop amp.md rules file following existing patterns (agent.md, cursor.mdc). Ensure rules support Amp’s security model and command allowlisting. Use YAML or Markdown for rule definitions. Integrate with Container Use tool constraints.",
+        "testStrategy": "Test rules with Amp’s context gathering. Validate compatibility with Container Use tool constraints.",
+        "priority": "medium",
+        "dependencies": [
+          2
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Analyze existing rule file patterns",
+            "description": "Review and document the structure and content of existing rule files to understand current patterns and conventions.",
+            "dependencies": [],
+            "details": "Collect all existing rule files, identify common sections, naming conventions, and formatting standards. Produce a summary report of findings.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Define security model requirements for rule files",
+            "description": "Specify the security constraints and allowlisting criteria that new rule files must comply with.",
+            "dependencies": [],
+            "details": "Gather security policies, command allowlisting rules, and integration requirements relevant to agent rule files. Document explicit security requirements.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Create rule file section 1 aligned with existing patterns",
+            "description": "Develop the first section of a new rule file following the analyzed patterns and conventions.",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement the initial section of the rule file ensuring it matches the style, format, and logic of existing files. Include clear success criteria for validation.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Create rule file section 2 aligned with existing patterns",
+            "description": "Develop the second section of the new rule file consistent with established patterns.",
+            "dependencies": [
+              1
+            ],
+            "details": "Implement the second section with clear, atomic rules. Ensure consistency with section 1 and existing files. Define success criteria for correctness.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Integrate security model into rule file sections",
+            "description": "Apply the defined security requirements and allowlisting rules to each created rule file section.",
+            "dependencies": [
+              2,
+              3,
+              4
+            ],
+            "details": "Review each rule file section and embed security constraints. Validate that all rules comply with security policies and command allowlisting.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Conduct unit testing on individual rule file sections",
+            "description": "Test each rule file section independently to verify correctness and compliance with patterns and security.",
+            "dependencies": [
+              3,
+              4,
+              5
+            ],
+            "details": "Develop and run tests targeting each section's rules. Confirm expected outputs and security enforcement. Document test results.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Perform integration testing of combined rule file",
+            "description": "Test the full assembled rule file to ensure all sections work together correctly and securely.",
+            "dependencies": [
+              6
+            ],
+            "details": "Combine all sections into a single rule file and execute integration tests. Verify overall functionality, security compliance, and no conflicts between sections.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Gather context and feedback for rule file improvements",
+            "description": "Collect user and system feedback on the rule file performance and identify areas for refinement.",
+            "dependencies": [
+              7
+            ],
+            "details": "Monitor rule file usage in real scenarios, gather logs and user input, and analyze for potential improvements or issues. Prepare a report with recommendations.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 6,
+        "title": "Implement Security Allowlisting Integration",
+        "description": "Map Container Use tools to Amp’s allowlist format and support wildcarding.",
+        "details": "Implement mapping between Container Use tools and Amp’s allowlist. Support wildcard patterns (e.g., \"environment_file_*\"). Store allowlist in repository or global config. Use JSON for allowlist definition.",
+        "testStrategy": "Test tool access with various allowlist configurations. Verify wildcard support and security enforcement.",
+        "priority": "medium",
+        "dependencies": [
+          3,
+          5
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Identify Supported Tools for Allowlisting",
+            "description": "List all tools and systems that require allowlist integration.",
+            "dependencies": [],
+            "details": "Create an inventory of tools (e.g., firewalls, application launchers, email gateways) that will use the allowlist.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Define Allowlist Format Specification",
+            "description": "Specify the canonical format for allowlist entries, including structure and supported fields.",
+            "dependencies": [
+              1
+            ],
+            "details": "Document the schema (e.g., JSON, YAML) and required fields (e.g., tool name, entity type, value, wildcard support).",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Map Tool-Specific Formats to Allowlist Schema",
+            "description": "Implement a mapping function for each tool to convert its native allowlist format to the canonical schema.",
+            "dependencies": [
+              2
+            ],
+            "details": "For each tool, write a function that parses its allowlist and outputs entries in the unified format.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Wildcard Pattern Parsing",
+            "description": "Develop a function to parse and recognize wildcard patterns in allowlist entries.",
+            "dependencies": [
+              2
+            ],
+            "details": "Support common wildcard characters (e.g., *, ?) and ensure correct parsing for different entity types (e.g., IPs, domains).",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Implement Wildcard Matching Logic",
+            "description": "Create a function to match incoming entities against allowlist entries with wildcard support.",
+            "dependencies": [
+              4
+            ],
+            "details": "Ensure the matching logic is robust and handles edge cases (e.g., overlapping wildcards, invalid patterns).",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Design Allowlist Configuration Storage",
+            "description": "Define and implement a secure storage mechanism for allowlist configurations.",
+            "dependencies": [
+              2
+            ],
+            "details": "Choose a storage backend (e.g., file, database), implement read/write operations, and ensure access controls.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Implement Security Enforcement Logic",
+            "description": "Develop the enforcement mechanism that checks entities against the allowlist before granting access.",
+            "dependencies": [
+              3,
+              5,
+              6
+            ],
+            "details": "Integrate mapping, wildcard matching, and configuration storage to enforce allowlist policies at runtime.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Develop Test Cases for Allowlist Scenarios",
+            "description": "Write comprehensive test cases covering various allowlist scenarios, including wildcards and edge cases.",
+            "dependencies": [
+              5,
+              7
+            ],
+            "details": "Include tests for exact matches, wildcard matches, invalid entries, and unauthorized access attempts.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Execute Automated Allowlist Scenario Tests",
+            "description": "Run the developed test cases to validate allowlist logic and enforcement.",
+            "dependencies": [],
+            "details": "Automate test execution and collect results for analysis.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Review and Document Security and Testing Outcomes",
+            "description": "Analyze test results, document findings, and update documentation for allowlist implementation and enforcement.",
+            "dependencies": [],
+            "details": "Summarize test coverage, identify gaps, and provide clear documentation for future maintenance.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 7,
+        "title": "Add Audit Logging for Enterprise Compliance",
+        "description": "Implement audit logging for all tool invocations and configuration changes.",
+        "details": "Add audit logging to record tool invocations, configuration changes, and security events. Use structured logging (JSON) and integrate with existing logging infrastructure. Store logs in a secure, searchable backend (e.g., Elasticsearch 8.x).",
+        "testStrategy": "Verify logs are generated for all relevant events. Test log retrieval and search functionality.",
+        "priority": "medium",
+        "dependencies": [
+          2,
+          6
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define 'User Login' Audit Event",
+            "description": "Specify the structure and required fields for logging a 'User Login' event, including what happened, who performed the action, what was affected, and when it occurred.",
+            "dependencies": [],
+            "details": "Include fields such as event type, user ID, timestamp, source IP, and outcome.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Define 'Access Rights Modification' Audit Event",
+            "description": "Specify the structure and required fields for logging an 'Access Rights Modification' event.",
+            "dependencies": [],
+            "details": "Include fields such as event type, admin user ID, affected user ID, timestamp, previous rights, new rights, and outcome.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Implement Structured Logging for 'User Login' Event",
+            "description": "Develop a function to log 'User Login' events using a structured format (e.g., JSON) with all required fields.",
+            "dependencies": [
+              1
+            ],
+            "details": "Ensure the log entry includes all defined fields and uses a consistent schema.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Structured Logging for 'Access Rights Modification' Event",
+            "description": "Develop a function to log 'Access Rights Modification' events using a structured format with all required fields.",
+            "dependencies": [
+              2
+            ],
+            "details": "Ensure the log entry includes all defined fields and uses a consistent schema.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Integrate 'User Login' Logging with Central Logging Infrastructure",
+            "description": "Connect the 'User Login' structured logging function to the organization's central logging system.",
+            "dependencies": [
+              3
+            ],
+            "details": "Verify that log entries are transmitted and stored in the central logging infrastructure.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Integrate 'Access Rights Modification' Logging with Central Logging Infrastructure",
+            "description": "Connect the 'Access Rights Modification' structured logging function to the central logging system.",
+            "dependencies": [
+              4
+            ],
+            "details": "Verify that log entries are transmitted and stored in the central logging infrastructure.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Secure Log Storage for Audit Events",
+            "description": "Implement access controls and encryption for stored audit logs to prevent unauthorized access or tampering.",
+            "dependencies": [
+              5,
+              6
+            ],
+            "details": "Ensure only authorized personnel can access logs and that logs are encrypted at rest.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Test Log Retrieval for 'User Login' Events",
+            "description": "Retrieve 'User Login' audit logs from storage and verify completeness, integrity, and correct formatting.",
+            "dependencies": [],
+            "details": "Check that all expected fields are present and that logs are readable and unaltered.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Test Log Retrieval for 'Access Rights Modification' Events",
+            "description": "Retrieve 'Access Rights Modification' audit logs from storage and verify completeness, integrity, and correct formatting.",
+            "dependencies": [],
+            "details": "Check that all expected fields are present and that logs are readable and unaltered.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Verify Audit Log Tamper Detection Mechanisms",
+            "description": "Test mechanisms that detect unauthorized changes or deletions in audit logs.",
+            "dependencies": [
+              8,
+              9
+            ],
+            "details": "Simulate tampering attempts and confirm that alerts or logs are generated as expected.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 8,
+        "title": "Write Comprehensive Documentation and Setup Guide",
+        "description": "Add Amp section to agent-integrations.mdx with setup instructions and troubleshooting.",
+        "details": "Extend agent-integrations.mdx to include Amp-specific documentation. Provide configuration examples for global and project-level setup. Add troubleshooting guidance. Use Markdown for documentation.",
+        "testStrategy": "Review documentation for accuracy and completeness. Test setup instructions with a fresh environment.",
+        "priority": "medium",
+        "dependencies": [
+          3,
+          4,
+          5
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Draft Setup Instructions",
+            "description": "Create clear and concise step-by-step setup instructions tailored to the target audience, ensuring all prerequisites and initial configurations are covered.",
+            "dependencies": [],
+            "details": "Include visual aids such as screenshots or diagrams where necessary. Ensure instructions are logically organized and easy to follow for users with varying technical backgrounds.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Develop Configuration Examples",
+            "description": "Provide practical configuration examples that demonstrate typical and advanced use cases, helping users understand how to adapt the setup to their needs.",
+            "dependencies": [
+              1
+            ],
+            "details": "Include annotated code snippets, sample files, and explanations for each example. Ensure examples are relevant and cover common scenarios users may encounter.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Write Troubleshooting Guidance",
+            "description": "Draft troubleshooting documentation that addresses common issues, error messages, and their solutions to assist users in resolving problems independently.",
+            "dependencies": [
+              1,
+              2
+            ],
+            "details": "Organize troubleshooting steps by symptom or error code. Provide clear instructions, possible causes, and recommended actions for each issue.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Review and Test Documentation",
+            "description": "Conduct a thorough review and testing of all documentation to ensure accuracy, clarity, and usability before release.",
+            "dependencies": [
+              1,
+              2,
+              3
+            ],
+            "details": "Solicit feedback from stakeholders and representative users. Test all instructions and examples for completeness and correctness. Revise documentation based on feedback and testing results.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 9,
+        "title": "Implement Team-Shared Configuration Support",
+        "description": "Enable team-shared configuration for enterprise environments.",
+        "details": "Add support for team-shared configurations, allowing multiple users to access and manage settings. Use role-based access control (RBAC) if needed. Store shared configs in a central repository or database.",
+        "testStrategy": "Test configuration sharing and access control. Verify changes propagate to all team members.",
+        "priority": "low",
+        "dependencies": [
+          4,
+          7
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Define Shared Configuration Storage Requirements",
+            "description": "Document the requirements for storing team-shared configuration data, including scalability, isolation, and access needs.",
+            "dependencies": [],
+            "details": "List all necessary features for shared config storage, such as multi-tenancy, versioning, and data isolation.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Select Storage Design Pattern",
+            "description": "Choose a storage design pattern (e.g., shared database with separate schemas, shared bucket with prefix isolation) based on requirements.",
+            "dependencies": [
+              1
+            ],
+            "details": "Evaluate options like shared schema, separate schemas, or separate databases/buckets for storing configurations, considering trade-offs in isolation and scalability[1][3].",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Design Data Isolation Mechanism",
+            "description": "Specify how configuration data for different teams or users will be isolated within the chosen storage pattern.",
+            "dependencies": [
+              2
+            ],
+            "details": "Define isolation boundaries (e.g., schema per team, prefix per team) and document how unauthorized access is prevented[1][3].",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Implement Storage Access Layer",
+            "description": "Develop the code or interface for reading and writing configuration data according to the storage design and isolation mechanism.",
+            "dependencies": [
+              3
+            ],
+            "details": "Ensure the access layer enforces isolation and supports required operations (CRUD) for configuration data.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Define Access Control Policies",
+            "description": "Document explicit access control rules for configuration data, specifying who can read, write, or manage configurations.",
+            "dependencies": [
+              1
+            ],
+            "details": "List user roles, permissions, and required restrictions for each operation on configuration data[4].",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Implement Access Control Enforcement",
+            "description": "Develop logic to enforce access control policies at the storage access layer.",
+            "dependencies": [
+              4,
+              5
+            ],
+            "details": "Integrate checks that validate user permissions before allowing configuration data operations.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Integrate Role-Based Access Control (RBAC)",
+            "description": "Add RBAC logic to map users to roles and roles to permissions for configuration access.",
+            "dependencies": [],
+            "details": "Implement role assignment, permission checks, and ensure RBAC is enforced for all configuration operations[2][4].",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Design Synchronization Mechanism",
+            "description": "Specify how concurrent updates to shared configuration data will be detected and resolved.",
+            "dependencies": [
+              4
+            ],
+            "details": "Choose and document a synchronization strategy (e.g., optimistic locking, versioning, distributed locks) to prevent conflicts.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Implement Synchronization Logic",
+            "description": "Develop code to handle concurrent access and updates to configuration data according to the chosen synchronization mechanism.",
+            "dependencies": [],
+            "details": "Ensure that race conditions and data consistency issues are prevented during multi-user operations.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Test Multi-User Access and Conflict Scenarios",
+            "description": "Create and execute tests simulating multiple users accessing and modifying shared configuration data, verifying access control, RBAC, and synchronization.",
+            "dependencies": [
+              7,
+              9
+            ],
+            "details": "Test cases should include concurrent updates, unauthorized access attempts, and role changes to ensure all mechanisms work as intended.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 10,
+        "title": "Develop Automated Setup and Discovery Tools",
+        "description": "Implement one-click installation and auto-discovery of Container Use.",
+        "details": "Add support for one-click installation (if Amp supports deeplinks). Implement auto-discovery of Container Use installation. Develop configuration validation tools. Use shell scripts or lightweight CLI tools for discovery.",
+        "testStrategy": "Test one-click installation and auto-discovery. Validate configuration validation tools.",
+        "priority": "low",
+        "dependencies": [
+          4,
+          8
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Create Installation Script Skeleton",
+            "description": "Develop the initial shell or batch script file that will serve as the foundation for automated software installation.",
+            "dependencies": [],
+            "details": "The script should be empty except for a shebang or interpreter declaration, ready for further commands.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Implement Single Software Installation Step",
+            "description": "Add a command to the installation script to install one specific software package (e.g., 'git').",
+            "dependencies": [
+              1
+            ],
+            "details": "The script should install the software only if it is not already present, and output a success or failure message.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Add Configuration File Generation Step",
+            "description": "Insert logic into the script to generate a default configuration file for the installed software.",
+            "dependencies": [
+              2
+            ],
+            "details": "The script should create the config file with default values and verify its existence after creation.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Develop Auto-Discovery Script for Local Services",
+            "description": "Write a script that scans the local system for running services relevant to the installed software.",
+            "dependencies": [
+              2
+            ],
+            "details": "The script should output a list of discovered services and their statuses.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Implement Single Discovery Function",
+            "description": "Add a function to the discovery script that checks for the presence of a specific service (e.g., 'docker').",
+            "dependencies": [
+              4
+            ],
+            "details": "The function should return a boolean or status message indicating if the service is running.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Create Configuration Validation Tool Skeleton",
+            "description": "Develop the initial structure for a tool that will validate configuration files for correctness.",
+            "dependencies": [
+              3
+            ],
+            "details": "The tool should accept a config file path as input and prepare to run validation checks.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Implement Single Configuration Validation Check",
+            "description": "Add logic to the validation tool to check for the presence and correctness of a required configuration key.",
+            "dependencies": [],
+            "details": "The tool should output a pass/fail result for the specific key.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Write Integration Test for Installation Script",
+            "description": "Develop a test that runs the installation script in a clean environment and verifies successful installation.",
+            "dependencies": [
+              2
+            ],
+            "details": "The test should check that the software is installed and operational after script execution.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Write Integration Test for Auto-Discovery Script",
+            "description": "Develop a test that runs the auto-discovery script and verifies correct detection of a known service.",
+            "dependencies": [
+              5
+            ],
+            "details": "The test should simulate the presence of the service and check the script's output.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Draft User Documentation for Installation Process",
+            "description": "Write clear, step-by-step instructions for users to run the installation script and troubleshoot common issues.",
+            "dependencies": [],
+            "details": "The documentation should include prerequisites, command examples, and expected outcomes.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 11,
+        "title": "Optimize Context Integration for Amp",
+        "description": "Enhance context gathering and integration with Amp’s codebase-wide operations.",
+        "details": "Optimize MCP server for Amp’s automated context gathering. Support codebase-wide operations and diagramming capabilities. Use efficient data structures and caching for large codebases.",
+        "testStrategy": "Test context gathering performance with large codebases. Validate integration with Amp’s diagramming features.",
+        "priority": "low",
+        "dependencies": [
+          2,
+          5
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Set Up Performance Profiling Tools",
+            "description": "Install and configure code profiling tools suitable for the target codebase to enable detailed performance measurement.",
+            "dependencies": [],
+            "details": "Success is achieved when profiling tools are operational and can collect CPU, memory, and execution time metrics.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Profile Baseline Performance",
+            "description": "Run the profiling tools on the current codebase to collect baseline performance data, identifying bottlenecks and resource-intensive functions.",
+            "dependencies": [
+              1
+            ],
+            "details": "Success is achieved when a comprehensive report of current performance metrics and bottlenecks is generated.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Analyze Data Structure Usage",
+            "description": "Review the codebase to identify all major data structures in use and assess their suitability for current workloads.",
+            "dependencies": [
+              2
+            ],
+            "details": "Success is achieved when a list of data structures with identified inefficiencies or improvement opportunities is documented.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Optimize a Single Data Structure",
+            "description": "Replace or refactor one identified inefficient data structure with a more optimal alternative based on profiling and analysis.",
+            "dependencies": [
+              3
+            ],
+            "details": "Success is achieved when the new data structure is implemented and passes all existing tests.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 5,
+            "title": "Re-profile After Data Structure Optimization",
+            "description": "Run performance profiling again to measure the impact of the data structure optimization.",
+            "dependencies": [
+              4
+            ],
+            "details": "Success is achieved when a new profiling report shows measurable improvement or documents the effect of the change.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 6,
+            "title": "Identify Caching Opportunities",
+            "description": "Analyze code paths and data access patterns to pinpoint areas where caching could reduce redundant computation or data retrieval.",
+            "dependencies": [
+              5
+            ],
+            "details": "Success is achieved when a list of specific functions or modules that would benefit from caching is created.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 7,
+            "title": "Implement Caching for a Targeted Function",
+            "description": "Add a caching mechanism to one high-impact function or module identified in the previous step.",
+            "dependencies": [],
+            "details": "Success is achieved when the caching logic is in place, and cache hits/misses are being tracked.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 8,
+            "title": "Integrate with Diagramming Feature",
+            "description": "Connect the optimized and cached codebase with the diagramming feature, ensuring data flows correctly and diagrams update as expected.",
+            "dependencies": [],
+            "details": "Success is achieved when the diagramming feature reflects real-time data and responds to codebase changes without errors.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 9,
+            "title": "Test Performance on Large Codebase",
+            "description": "Run the full suite of performance and integration tests on a large-scale codebase to validate optimizations and feature integration.",
+            "dependencies": [],
+            "details": "Success is achieved when all tests pass and performance metrics meet predefined targets for large codebases.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 10,
+            "title": "Document Optimization and Integration Results",
+            "description": "Compile a report detailing the changes made, performance improvements observed, and any remaining issues or future optimization opportunities.",
+            "dependencies": [],
+            "details": "Success is achieved when a clear, comprehensive report is available for stakeholders and future development reference.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      },
+      {
+        "id": 12,
+        "title": "Gather User Feedback and Iterate",
+        "description": "Collect feedback from early adopters and refine implementation.",
+        "details": "Deploy MVP to a limited set of users. Gather feedback on usability, performance, and security. Iterate on implementation based on feedback. Use surveys, interviews, and usage analytics.",
+        "testStrategy": "Monitor user feedback and usage metrics. Validate improvements in subsequent releases.",
+        "priority": "low",
+        "dependencies": [
+          8,
+          10,
+          11
+        ],
+        "status": "pending",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "MVP Deployment Planning and Execution",
+            "description": "Plan and execute the deployment of the Minimum Viable Product (MVP) ensuring it meets the defined project goals and scope with essential features prioritized for launch.",
+            "dependencies": [],
+            "details": "Define clear MVP goals, select must-have features using prioritization methods like MoSCoW, set measurable success criteria, and deploy the MVP to target users for initial feedback collection.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 2,
+            "title": "Structured Feedback Collection",
+            "description": "Collect user feedback systematically through surveys, interviews, and analytics tools to gather both qualitative and quantitative data on MVP performance and user experience.",
+            "dependencies": [
+              1
+            ],
+            "details": "Design and implement surveys and interview guides focused on usability, feature requests, and bugs; integrate analytics to track user behavior; centralize all feedback using appropriate platforms for easy access and management.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 3,
+            "title": "Feedback Analysis and Prioritization",
+            "description": "Analyze collected feedback by categorizing insights, identifying patterns, and prioritizing issues and feature requests to inform product improvements.",
+            "dependencies": [
+              2
+            ],
+            "details": "Use qualitative and quantitative methods to interpret feedback, categorize it into usability issues, bugs, and feature requests, apply prioritization frameworks such as MoSCoW, and document insights for stakeholder review.",
+            "status": "pending",
+            "testStrategy": ""
+          },
+          {
+            "id": 4,
+            "title": "Iterative Improvement and Refinement Cycles",
+            "description": "Implement iterative cycles of product refinement based on analyzed feedback to enhance the MVP, improve user satisfaction, and align with business goals.",
+            "dependencies": [
+              3
+            ],
+            "details": "Plan and execute development sprints focused on high-priority improvements, validate changes with users through further testing, and continuously update the product roadmap to reflect evolving user needs and feedback.",
+            "status": "pending",
+            "testStrategy": ""
+          }
+        ]
+      }
+    ],
+    "metadata": {
+      "created": "2025-07-07T04:03:54.108Z",
+      "updated": "2025-07-07T04:19:40.219Z",
+      "description": "Tasks for master context"
+    }
+  }
+}
